@@ -75,6 +75,7 @@ export async function tvStart(fresh) {
   S.err = '';
   S.mode = 'tv';
   render();
+  if (!S.uid) return; // 還沒登入好就按了：登入完 main.js 會再叫一次
   let c = fresh ? '' : clean(store.get('ch-code'));
   try {
     for (let i = 0; i < 10; i++) {

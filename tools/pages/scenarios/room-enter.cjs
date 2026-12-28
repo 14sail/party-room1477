@@ -31,6 +31,9 @@ module.exports = async (w) => {
   await host.type('#f-add', '小安 阿寶、凱西');
   await host.tap('加');
   await host.sees('3 人');
+  // 一次貼很多名字不能被輸入框切掉
+  const max = await host.page.getAttribute('#f-add', 'maxlength');
+  if (+max < 100) throw new Error('加名單的輸入框只收 ' + max + ' 個字');
   await host.type('#f-add', '小安');
   await host.tap('加');
   await host.sees('名字重複了');

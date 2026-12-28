@@ -45,7 +45,7 @@ export function setupView() {
 
   h +=
     `<section><div class="head"><h2>名單</h2><span class="soft small">${list.length} 人</span></div>` +
-    `<form class="inline" data-form="addPlayer" style="margin-top:0"><input id="f-add" data-draft="add" maxlength="10" placeholder="名字" autocomplete="off" aria-label="名字"><button class="btn go">加</button></form>` +
+    `<form class="inline" data-form="addPlayer" style="margin-top:0"><input id="f-add" data-draft="add" maxlength="200" placeholder="名字" autocomplete="off" aria-label="名字"><button class="btn go">加</button></form>` +
     `<p class="soft small" style="margin-top:var(--space-xs)">一次加很多人：用空白或逗號隔開。</p>` +
     `<ul style="margin-top:var(--space-md)">${list
       .map((p) => {

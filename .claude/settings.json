@@ -4,7 +4,8 @@
       { "matcher": "Edit|Write|Bash|PowerShell", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lock-production.cjs\"", "timeout": 10, "statusMessage": "確認沒有動到正式站" }] }
     ],
     "PostToolUse": [
-      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/regress-after-edit.cjs\"", "timeout": 60, "statusMessage": "回歸檢查" }] }
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/regress-after-edit.cjs\"", "timeout": 60, "statusMessage": "回歸檢查" }] },
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/reveal-in-vscode.cjs\"", "timeout": 10, "statusMessage": "在 VS Code 顯示改動" }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/before-done.cjs\"", "timeout": 60, "statusMessage": "收工前把關" }] }

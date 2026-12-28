@@ -14,7 +14,7 @@
 | `firebase-rules.json` | 資料庫規則，正式與測試兩個專案部署同一份 |
 | `tools/regress.cjs` | 回歸檢查 |
 | `.claude/agents/` | 代理團隊的角色檔 |
-| `.claude/hooks/` | 自動把關，設定在 `.claude/settings.json`：`lock-production` 鎖正式站與紀念版、`regress-after-edit` 改完就檢查、`before-done` 收工前提醒檢查與記錄 |
+| `.claude/hooks/` | 自動把關，設定在 `.claude/settings.json`：`lock-production` 鎖正式站與紀念版、`regress-after-edit` 改完就檢查、`reveal-in-vscode` 改完在 VS Code 跳到改動處、`before-done` 收工前提醒檢查與記錄 |
 | `.githooks/pre-push` | 推送前自動跑回歸檢查，沒過就擋下。每份 clone 要啟用一次：`git config core.hooksPath .githooks` |
 
 - Firebase 專案：正式 `party-room1477`、測試 `party-room1477-test`（都在新加坡機房、免費方案）。

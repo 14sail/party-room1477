@@ -1,45 +1,14 @@
 // 千萬別眨眼的選碗與搶答規則：直接拿 firebase-rules.json 判斷，不用開瀏覽器。
 // 回傳不符的項目，由 tools/regress.cjs 跑。
-const { FakeDb } = require('./fake-db.cjs');
+const rulesRoom = require('./rules-room.cjs');
 
 const OP = 100000;
 const LIM = OP + 5000;
 const NOW = { '.sv': 'timestamp' };
-const R = 'rooms/ABCDEF/';
 
 module.exports = (rules) => {
-  const wrong = [];
-  let count = 0;
-
-  // play = 這一局的欄位；回傳 go(說明, 該不該過, 時間, 誰, 寫入)
-  const room = (play, app = 'blink', open = true) => {
-    let t = 0;
-    const db = new FakeDb(rules, () => t);
-    db.data = {
-      rooms: {
-        ABCDEF: {
-          info: { open },
-          joined: { u1: 'k', u2: 'k' },
-          hosts: { h1: { token: 'x', t: 1 } },
-          players: { p1: { n: 'A', o: 1, by: 'u1' }, p2: { n: 'B', o: 2, by: 'u2' }, p3: { n: 'C', o: 3, by: 'h1' }, p4: { n: 'D', o: 4, by: 'out' } },
-          play: { [app]: play },
-        },
-      },
-    };
-    const go = (name, want, at, uid, writes) => {
-      t = at;
-      count++;
-      let got = true;
-      try {
-        db.write(uid, Object.fromEntries(Object.entries(writes).map(([k, v]) => [R + k, v])));
-      } catch (e) {
-        if (e.code !== 'PERMISSION_DENIED') throw e;
-        got = false;
-      }
-      if (got !== want) wrong.push(name + (want ? '，應該可以卻被擋' : '，應該被擋卻寫得進'));
-    };
-    return go;
-  };
+  const { room: make, result } = rulesRoom(rules);
+  const room = (play, app = 'blink', open = true) => make(play, app, open);
   const pick = (uid, p, b, more = {}, q = '2_0') => ({ [`play/blink/pick/${q}/${uid}`]: { p, b, at: NOW, ...more } });
   const buzz = (uid, p, q = '2_0', app = 'blink') => ({ [`play/${app}/buzz/${q}/${uid}`]: { p, at: NOW } });
   const base = { q: '2_0', qi: '2_0', op: OP, qt: OP - 6500 };
@@ -98,5 +67,5 @@ module.exports = (rules) => {
     go(app + ' 搶答', true, OP + 9e6, 'u1', buzz('u1', 'p1', '1', app));
     go(app + ' 搶第二次', false, OP + 9e6, 'u1', buzz('u1', 'p1', '1', app));
   }
-  return { count, wrong };
+  return result;
 };

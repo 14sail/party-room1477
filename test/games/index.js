@@ -6,3 +6,4 @@ import './c24/game.js';
 import './c4/game.js';
 import './stop/game.js';
 import './dg/game.js';
+import './blink/game.js';

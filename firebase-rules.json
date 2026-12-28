@@ -224,7 +224,27 @@
               "$q": {
                 "$uid": {
                   ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $r + '/info/open').val() === true && (root.child('rooms/' + $r + '/joined/' + auth.uid).exists() || root.child('rooms/' + $r + '/hosts/' + auth.uid).exists()) && !data.exists() && newData.exists() && data.parent().parent().parent().child('qi').val() + '' === $q && now >= data.parent().parent().parent().child('qt').val() + 6500 && !data.parent().parent().parent().child('rv/' + $q).exists()",
-                  ".validate": "newData.hasChildren(['p', 'at']) && newData.child('p').isString() && root.child('rooms/' + $r + '/players/' + newData.child('p').val() + '/by').val() === auth.uid && newData.child('at').val() === now"
+                  ".validate": "newData.hasChildren(['p', 'at']) && newData.child('p').isString() && root.child('rooms/' + $r + '/players/' + newData.child('p').val() + '/by').val() === auth.uid && newData.child('at').val() === now && (!data.parent().parent().parent().child('lim').exists() || now <= data.parent().parent().parent().child('lim').val())"
+                }
+              }
+            },
+            "pick": {
+              "$q": {
+                "$uid": {
+                  ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $r + '/info/open').val() === true && (root.child('rooms/' + $r + '/joined/' + auth.uid).exists() || root.child('rooms/' + $r + '/hosts/' + auth.uid).exists()) && newData.exists()",
+                  ".validate": "auth.uid === $uid && newData.hasChildren(['p', 'b', 'at']) && newData.child('p').isString() && root.child('rooms/' + $r + '/players/' + newData.child('p').val() + '/by').val() === auth.uid && newData.child('at').val() === now && data.parent().parent().parent().child('q').val() === $q && !data.parent().parent().parent().child('rv/' + $q).exists() && now >= data.parent().parent().parent().child('op').val() && (data.parent().parent().parent().child('rush').val() === true ? (!data.exists() && data.parent().parent().parent().child('buzz/' + $q + '/' + $uid).exists() && (!data.parent().parent().parent().child('len').exists() || now <= data.parent().parent().parent().child('buzz/' + $q + '/' + $uid + '/at').val() + data.parent().parent().parent().child('len').val())) : (!data.parent().parent().parent().child('lim').exists() || now <= data.parent().parent().parent().child('lim').val()))",
+                  "p": {
+                    ".validate": "newData.isString()"
+                  },
+                  "b": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 17 && newData.val() % 1 === 0"
+                  },
+                  "at": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
                 }
               }
             },

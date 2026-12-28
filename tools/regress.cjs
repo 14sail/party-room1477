@@ -93,7 +93,10 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\
     const s = JSON.stringify(r);
     if(/members|claims|people-list/.test(s)) bad('BE-15', 'firebase-rules.json 還有原專案的成員判斷（members／claims），新專案沒有這些資料');
     ok('規則檔可解析，頂層齊全');
-  }catch(e){ bad('BE-15', 'firebase-rules.json 不是合法 JSON：' + e.message); }
+    const p = require('./pages/rules-pick.cjs')(r);
+    for(const w of p.wrong) bad('BE-15', '選碗與搶答規則：' + w);
+    ok('選碗與搶答規則 ' + p.count + ' 例');
+  }catch(e){ bad('BE-15', 'firebase-rules.json 不是合法 JSON，或規則算不出來：' + e.message); }
 }
 
 // ---- 逐頁的字面檢查 ----

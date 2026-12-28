@@ -1,0 +1,130 @@
+/* 千萬別眨眼 */
+.bl,.fc-bl{ --bl-gold:oklch(86% 0.17 90); --bl-bowl:oklch(56% 0.15 38); --bl-bowl-2:oklch(43% 0.12 35); --bl-dark:oklch(14% 0.04 312); }
+.bl-top{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px var(--space-md); margin-top:var(--space-sm); font-weight:700; font-variant-numeric:tabular-nums; }
+.bl-left{ min-width:1.6em; font-family:var(--font-figure); font-size:2.5rem; line-height:1; text-align:center; color:var(--color-accent-2); }
+.bl-left.hurry{ color:var(--color-error); animation:bl-thump 300ms ease-out; }
+.bl-say,.bl-verdict{ margin-top:var(--space-xs); text-align:center; font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); line-height:1.3; overflow-wrap:anywhere; text-wrap:balance; }
+.bl-say.me,.bl-verdict.yes{ color:var(--color-accent-2); }
+.bl-say.late{ color:var(--color-error); }
+.bl-verdict.yes{ animation:bl-cheer 700ms cubic-bezier(.2,1.4,.4,1) var(--t,0s) both; }
+.bl-verdict.no{ display:flex; align-items:center; justify-content:center; gap:.3em; font-size:2.5rem; line-height:1.15; color:var(--color-error); }
+.bl-x{ width:1.1em; height:1.1em; fill:none; stroke:currentColor; stroke-width:20; stroke-linecap:round; animation:bl-stamp 420ms cubic-bezier(.5,0,.9,.4) var(--t,0s) both; }
+.bl-help{ margin-top:4px; text-align:center; }
+.bl-watch{ display:grid; justify-items:center; gap:var(--space-sm); padding-block:var(--space-xl); color:var(--color-ink-2); }
+/* 正在玩就收起玩法說明，碗才不用捲 */
+.bl ~ ol{ display:none; }
+/* 搶答：按鈕和搶到之後的話放在一樣高的格子裡，下面的碗不會移到手指底下 */
+.bl-slot{ --slot:136px; display:grid; align-content:center; height:var(--slot); margin-top:var(--space-sm); }
+.bl-buzz{ width:100%; height:calc(var(--slot) - 8px); font-size:2.75rem; -webkit-user-select:none; user-select:none; }
+/* 碗的位置一律用 transform，單位是一格（--w 欄 × --h 排）；程式只改 transform，不要拿來做別的效果。
+   --cw、--ch 一格的寬和高，--u、--uh 碗的寬和高（電視排數少時碗高一點）。碗在格子下半，往上掀剛好還在自己的格子裡，不會蓋到上一排 */
+.bl-board{ --vh:1vh; --u:max(44px,min(calc((100vw - 32px) / var(--w)),114px,calc((100 * var(--vh) - var(--rest,350px)) / var(--h)))); --cw:var(--u); --ch:var(--u); --uh:var(--u); position:relative; width:calc(var(--cw) * var(--w)); max-width:100%; height:calc(var(--ch) * var(--h)); margin:var(--space-md) auto calc(var(--ch) * .3 + var(--space-xs)); isolation:isolate; }
+@supports (height:100svh){ .bl-board{ --vh:1svh; } }
+.bl-bowl,.bl-spot{ position:absolute; left:0; top:0; display:block; width:calc(100% / var(--w)); height:calc(100% / var(--h)); padding:0; background:none; border:0; border-radius:var(--radius); color:inherit; }
+button.bl-bowl{ cursor:pointer; -webkit-user-select:none; user-select:none; }
+.bl-live .bl-bowl{ will-change:transform; }
+.bl-cup{ position:absolute; left:calc(50% - var(--u) * .46); bottom:calc(var(--uh) * .03); width:calc(var(--u) * .92); height:calc(var(--uh) * .552); overflow:visible; transform-origin:50% 100%; }
+.bl-body,.bl-foot{ fill:var(--bl-bowl); stroke:var(--color-ink); stroke-width:2.5; stroke-linejoin:round; }
+.bl-rim{ fill:var(--bl-bowl-2); stroke:var(--color-ink); stroke-width:2.5; stroke-linejoin:round; }
+.bl-shine{ fill:none; stroke:var(--color-ink); stroke-width:4; stroke-linecap:round; opacity:.7; }
+.bl-under{ position:absolute; left:calc(50% - var(--u) * .36); bottom:calc(var(--uh) * .02); width:calc(var(--u) * .72); height:calc(var(--uh) * .36); overflow:visible; transform-origin:50% 100%; }
+.bl-lump{ fill:var(--bl-gold); stroke:var(--color-ink); stroke-width:3; }
+.bl-glint{ fill:none; stroke:var(--bl-gold); stroke-width:6; stroke-linecap:round; }
+.bl-junk{ fill:var(--color-muted); stroke:var(--bl-dark); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; }
+.bl-junk .ln{ fill:none; stroke-width:4; }
+.bl-junk .zz{ fill:none; stroke:var(--color-ink); stroke-width:5; }
+/* 掀開 */
+.bl-bowl.open .bl-cup,.bl-bowl.open .bl-who{ transform:translateY(calc(var(--ch) * -.38)); }
+.bl-bowl.new .bl-cup{ animation:bl-lift 420ms cubic-bezier(.2,1.5,.4,1) var(--t,0s) backwards; }
+.bl-bowl.new .bl-who{ animation:bl-fade 200ms calc(var(--t,0s) + 260ms) backwards; }
+.bl-bowl.new .bl-gold{ animation:bl-pop 620ms ease-out calc(var(--t,0s) + 160ms) backwards; }
+.bl-bowl.new .bl-gold .bl-glint{ animation:bl-flash 260ms linear calc(var(--t,0s) + 300ms) 5; }
+.bl-bowl.new .bl-junk{ animation:bl-wobble 700ms ease-out calc(var(--t,0s) + 260ms); }
+.bl-bowl.old :is(.bl-cup,.bl-under){ opacity:.4; }
+/* 掀開前抖，越抖越大力 */
+.bl-bowl.shake :is(.bl-cup,.bl-who){ animation:bl-shake 1200ms linear var(--t,0s) both; }
+/* 選了：on 存好了、wait 還在存、near 我的隊現在的答案、sel 輪到的人選的；peek 只有主持人看得到 */
+.bl-bowl:is(.on,.sel,.near,.wait)::before{ content:""; position:absolute; left:calc(50% - var(--u) * .5); bottom:0; width:var(--u); height:calc(var(--uh) * .68); border:4px solid var(--color-accent-2); border-radius:var(--radius); background:var(--color-paper-3); }
+.bl-bowl:is(.on,.sel) :is(.bl-body,.bl-foot){ fill:var(--color-accent-2); stroke:var(--bl-dark); }
+.bl-bowl:is(.on,.sel) .bl-rim{ fill:var(--color-accent-2); stroke:var(--bl-dark); }
+.bl-bowl:is(.on,.sel,.peek) .bl-shine{ display:none; }
+.bl-ok{ fill:none; stroke:var(--bl-dark); stroke-width:9; stroke-linecap:round; stroke-linejoin:round; }
+.bl-bowl.near::before{ border:3px dashed var(--color-crt-c); background:none; }
+.bl-mate{ position:absolute; right:calc(50% - var(--u) * .5); bottom:calc(var(--uh) * .68 - 11px); padding:0 3px; border-radius:var(--radius); background:var(--color-crt-c); color:var(--bl-dark); font-weight:700; font-size:.75rem; line-height:18px; }
+.bl-bowl.wait::before{ border:4px dotted var(--color-ink-2); }
+.bl-bowl.wait :is(.bl-body,.bl-foot,.bl-rim){ fill:var(--color-paper-3); }
+.bl-bowl.wait .bl-cup{ animation:bl-wait 700ms ease-in-out infinite alternate; }
+.bl-late .bl-bowl:not(.on,.sel,.old) .bl-cup{ opacity:.35; filter:grayscale(1); }
+.bl-bowl.peek :is(.bl-body,.bl-foot,.bl-rim){ fill:var(--bl-gold); }
+.bl-ingot{ fill:var(--bl-dark); }
+.bl-bowl:is(.on,.sel) .bl-ingot{ display:none; }
+/* 名牌貼在碗上：碗掀起來就跟著上去，不會蓋到黃金 */
+.bl-who{ --f:max(12px,min(calc(var(--u) * .23),calc(var(--u) * .92 / var(--per,4)))); position:absolute; z-index:1; left:calc(50% - var(--u) * .48); bottom:calc(var(--uh) * .05); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; width:calc(var(--u) * .96); min-height:calc(var(--uh) * .36); font-size:var(--f); pointer-events:none; }
+.bl-tag{ max-width:100%; padding:0 .2em; border-radius:var(--radius); background:var(--color-paper); box-shadow:0 0 0 .07em var(--color-ink); color:var(--color-ink); font-family:var(--font-body); font-weight:700; line-height:1.2; text-align:center; word-break:break-all; }
+.bl-tag.tc0,.bl-tag.tc1,.bl-tag.tc2,.bl-tag.tc3{ background:color-mix(in oklab,var(--tc) 38%,var(--color-paper)); }
+.bl-tag .shape{ display:inline-block; margin-right:.2em; vertical-align:-.12em; }
+.bl-who.many{ --f:max(12px,calc(var(--u) * .2)); }
+.bl-who.many .bl-tag{ display:grid; place-items:center; min-width:1.35em; height:1.35em; }
+.bl-who.many .shape{ margin:0; }
+.bl-tag .px{ --px:1.3em; }
+@keyframes bl-shake{ 0%,16%,32%,48%,64%,80%,100%{ rotate:0deg; } 8%{ rotate:2deg; } 24%{ rotate:-4deg; } 40%{ rotate:6deg; } 56%{ rotate:-8deg; } 72%{ rotate:10deg; } 88%{ rotate:-12deg; } }
+@keyframes bl-lift{ from{ transform:none; } }
+@keyframes bl-pop{ 0%{ transform:scale(0); } 45%{ transform:translateY(-14%) scale(1.3) rotate(-8deg); } 70%{ transform:scale(.92) rotate(4deg); } }
+@keyframes bl-flash{ 50%{ opacity:0; } }
+@keyframes bl-wobble{ 20%{ transform:rotate(-12deg); } 45%{ transform:rotate(9deg); } 70%{ transform:rotate(-5deg); } }
+@keyframes bl-wait{ to{ opacity:.45; } }
+@keyframes bl-fade{ from{ opacity:0; } }
+@keyframes bl-cheer{ 0%{ transform:scale(.3); } 40%{ transform:scale(1.1) rotate(-2deg); } 65%{ transform:rotate(2deg); } }
+@keyframes bl-stamp{ 0%{ opacity:0; transform:scale(4) rotate(-40deg); } 55%{ opacity:1; transform:none; } 70%{ transform:translateX(-8%); } 85%{ transform:translateX(6%); } }
+@keyframes bl-jolt{ 25%{ transform:translate(-1%,2%); } 60%{ transform:translate(1%,-1%); } }
+@keyframes bl-thump{ from{ transform:scale(1.4); } }
+@media (max-height:620px){ .bl-slot{ --slot:88px; } }
+/* 橫放：標題列讓給碗，狀態排成一行 */
+@media (max-height:480px){
+  body:has(.bl-board) .mast,body:has(.bl-board) .game-title,body:has(.bl-board) .gm > h2{ display:none; }
+  body:has(.bl-board) main{ padding-top:var(--space-xs); }
+  .bl{ --rest:148px; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:var(--space-lg); }
+  .bl::before{ content:""; order:1; flex-basis:100%; }
+  .bl > .bl-board{ order:2; }
+  .bl > :is(.bl-top,.bl-say,.bl-verdict){ margin-top:0; }
+  .bl > .bl-verdict.no{ font-size:1.75rem; }
+  .bl-left{ font-size:2rem; }
+  .bl-slot{ --slot:64px; flex:1 1 200px; margin-top:0; }
+  .bl-buzz{ font-size:1.75rem; }
+  .bl-board{ margin-top:var(--space-xs); }
+  .bl:has(.bl-slot){ --rest:172px; }
+  body.has-bar .bl{ --rest:208px; }
+  .gm .bl{ --rest:270px; }
+}
+/* 設定：左邊名稱、右邊選項 */
+.bl-set{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:var(--space-xs) var(--space-sm); margin-top:var(--space-md); }
+.bl-set > p{ font-weight:700; }
+.bl-set .seg .btn{ min-width:44px; padding-inline:2px; font-size:var(--text-sm); }
+.bl-step{ display:flex; align-items:center; gap:var(--space-md); }
+.bl-step b{ min-width:2ch; text-align:center; font-family:var(--font-figure); font-size:var(--text-xl); }
+.bl-levels{ grid-column:1 / -1; display:grid; gap:var(--space-xs); }
+.bl-levels li{ display:grid; grid-template-columns:1.25rem repeat(3,minmax(0,1fr)); align-items:center; gap:var(--space-xs); }
+.bl-levels b{ text-align:center; font-family:var(--font-figure); }
+.bl-levels select{ padding-inline:4px 0; }
+/* 電視：上面一條固定高，剩下全部給碗。下面留 .35 格，碗從前面繞過去才不會跑出畫面 */
+.fc-page.fc-bl{ --vh:1vh; --head:calc(14 * var(--vh)); justify-content:flex-start; gap:0; padding-block:calc(1.5 * var(--vh)); }
+@supports (height:100dvh){ .fc-page.fc-bl{ --vh:1dvh; } }
+.fc-bl .bl-main{ flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; }
+.fc-bl .bl-top{ position:absolute; z-index:1; left:3vw; right:3vw; top:calc(1.5 * var(--vh)); display:grid; grid-template-columns:auto auto; justify-content:space-between; align-content:center; gap:0; height:var(--head); margin:0; text-align:left; font-size:calc(4.4 * var(--vh)); line-height:1.3; }
+.fc-bl .bl-top > *{ grid-column:1; }
+.fc-bl .bl-top > .bl-left{ grid-column:2; grid-row:1 / 3; align-self:center; font-size:calc(13 * var(--vh)); }
+.focus:has(.fc-close) .fc-bl .bl-top{ right:calc(3vw + 56px); }
+.fc-bl :is(.bl-say,.bl-verdict){ --line:58vw; display:grid; flex:none; align-content:center; width:var(--line); height:var(--head); margin:0; font-size:min(calc(10.5 * var(--vh)),max(calc(var(--line) / var(--fit,5)),min(calc(5.8 * var(--vh)),calc(var(--line) * 1.75 / var(--fit,5))))); line-height:1.15; }
+.fc-bl .bl-verdict.no{ display:flex; font-size:calc(12.5 * var(--vh)); line-height:1; white-space:nowrap; }
+.fc-bl .bl-board{ --cw:calc(91vw / var(--w)); --ch:min(calc((95 * var(--vh) - 28px - var(--head)) / (var(--h) + .35)),calc(var(--cw) * 1.25)); --u:min(var(--cw),calc(var(--ch) / .94)); --uh:min(calc(var(--ch) / .94),calc(var(--u) * 1.3)); max-width:none; flex:none; margin:auto; translate:0 calc(var(--ch) * -.1); }
+.fc-bl .bl-verdict.no + .bl-board{ animation:bl-jolt 260ms linear 230ms; }
+@media (orientation:portrait){
+  .fc-page.fc-bl{ --head:calc(20 * var(--vh)); }
+  .fc-bl .bl-top{ position:static; display:flex; justify-content:center; width:100%; height:auto; min-height:max(9vw,calc(5 * var(--vh))); gap:0 1em; font-size:5vw; }
+  .fc-bl .bl-top > .bl-left{ font-size:11vw; }
+  .fc-bl :is(.bl-say,.bl-verdict){ --line:90vw; height:auto; min-height:14vw; font-size:min(10vw,max(calc(var(--line) / var(--fit,5)),min(7vw,calc(var(--line) * 1.75 / var(--fit,5))))); }
+  .fc-bl .bl-verdict.no{ font-size:14vw; }
+}
+/* 按下回饋放最後 */
+button.bl-bowl:active::before{ content:""; position:absolute; left:calc(50% - var(--u) * .5); bottom:0; width:var(--u); height:calc(var(--uh) * .68); border-radius:var(--radius); background:var(--color-crt-c); }
+button.bl-bowl:is(.on,.near):active::before{ background:var(--color-accent); }

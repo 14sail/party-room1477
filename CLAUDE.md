@@ -7,6 +7,7 @@
 | `admin-game.html` | 管理入口：管理者用電子郵件帳號登入，開房、發主持人連結、換入場碼、遊戲庫 |
 | `room.html` | 遊戲房間（主持人／玩家／電視觀賽），見 `SPEC.md` 第 4 節 |
 | `charades.html` | 比手畫腳（獨立頁：畫面＋按鈕兩台配對），見 `SPEC.md` 第 5 節 |
+| `game.html` | 12/17 聚會遊戲（紀念版，不再改）。資料在 `game/`，2026/12 從 weekly-sport 原樣複製過來 |
 | `index.html` | 網址根目錄，直接轉到管理入口 |
 | `test/*.html` | 各自的測試複本，只有 `firebaseConfig` 不同 |
 | `game-sfx/`、`game-chars/` | 音效與角色圖（`game-chars/px/` 是 CC0，授權見裡面的 LICENSE.txt） |

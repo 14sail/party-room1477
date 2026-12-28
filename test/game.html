@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="聚會記分板與交換禮物">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f0614">
+<title>就看你多厲害！</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fa5500' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='7' width='20' height='15' rx='2'/><polyline points='17 2 12 7 7 2'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&family=Silkscreen:wght@700&display=swap" rel="stylesheet">
+<script>
+  // 角色圖放在根目錄的 game-chars/，測試站共用同一份
+  window.CHAR_DIR = /\/test\//.test(location.pathname) ? '../game-chars/' : 'game-chars/';
+  // 主持人重新整理時不重播開場
+  try{ if(sessionStorage.getItem('game-admin') === '1') document.documentElement.classList.add('no-intro'); }catch(e){}
+</script>
+<style>
+/* Hallmark · shape: app screen · genre: playful · theme: Arcade (deal 1/3, seed retro-variety-game-show-29d5·251a7b30·2026-12-15·r0)
+ * nav: three tabs under the title band · signature: the scoreboard, leader row lit ember · states: loading, empty, error, offline, full · arcade: ember/grille
+ * axes: dark/pixel/chromatic-ember · posture: full-palette · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, pressed state is colour only because SPEC.md section 3 forbids layout-moving transforms */
+:root{
+  color-scheme:dark;
+  --space-xs:8px; --space-sm:12px; --space-md:16px; --space-lg:24px; --space-xl:40px;
+  --text-sm:0.875rem; --text-md:1rem; --text-lg:1.25rem; --text-xl:1.5rem; --text-title:2.5rem; --text-score:2.75rem;
+  --color-paper:oklch(14% 0.04 312); --color-paper-2:oklch(18.5% 0.042 312); --color-paper-3:oklch(23% 0.045 312);
+  --color-ink:oklch(95% 0.014 315); --color-ink-2:oklch(87% 0.018 315); --color-muted:oklch(71% 0.024 315);
+  --color-rule:oklch(34% 0.05 312);
+  --color-accent:oklch(66% 0.215 40); --color-accent-2:oklch(88% 0.195 115); --color-accent-ink:oklch(14% 0.04 312);
+  --color-error:oklch(76% 0.14 27);
+  --color-crt-r:oklch(63% 0.24 25); --color-crt-g:oklch(80% 0.25 140); --color-crt-b:oklch(60% 0.24 265); --color-crt-c:oklch(78% 0.14 200);
+  --color-shade:oklch(8% 0.02 315);
+  --font-head:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-body:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  --font-figure:"Silkscreen",ui-monospace,monospace;
+  --radius:4px; --bar:2px;
+  --z-stick:20; --z-toast:50; --z-intro:60;
+}
+*,*::before,*::after{ box-sizing:border-box; }
+html,body{ overflow-x:clip; }
+body{ margin:0; background:var(--color-paper); color:var(--color-ink); font-family:var(--font-body); font-size:var(--text-md); line-height:1.55; -webkit-text-size-adjust:100%; caret-color:var(--color-accent-2); }
+html{ scrollbar-color:var(--color-muted) var(--color-paper); }
+::selection{ background:var(--color-accent-2); color:var(--color-accent-ink); }
+h1,h2,p,ol,ul{ margin:0; padding:0; }
+ol,ul{ list-style:none; }
+h1,h2{ font-family:var(--font-head); font-weight:900; line-height:1.15; overflow-wrap:break-word; min-width:0; text-wrap:balance; }
+h2{ font-size:var(--text-lg); }
+button,input,textarea{ font:inherit; color:inherit; }
+button,label{ touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+svg{ display:block; flex:none; }
+[hidden]{ display:none !important; }
+.wrap{ width:100%; max-width:720px; margin-inline:auto; padding-left:max(var(--space-md),env(safe-area-inset-left)); padding-right:max(var(--space-md),env(safe-area-inset-right)); }
+
+/* 片頭 */
+.mast{ position:relative; background:var(--color-paper-2); padding-top:env(safe-area-inset-top); }
+.mast .wrap{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-xs); padding-block:var(--space-lg) var(--space-md); }
+.mast h1{ font-size:min(var(--text-title),10.2vw); white-space:nowrap; text-shadow:-1.5px 0 0 var(--color-crt-r),1.5px 0 0 var(--color-crt-c); }
+.mast::after{ content:""; position:absolute; inset:0; pointer-events:none;
+  background-image:repeating-linear-gradient(to bottom,transparent 0 2px,color-mix(in oklab,var(--color-shade) 22%,transparent) 2px 3px); }
+.bars{ display:flex; height:8px; }
+.bars i{ flex:1; background:var(--color-ink); }
+.bars i:nth-child(2){ background:var(--color-accent-2); } .bars i:nth-child(3){ background:var(--color-crt-c); } .bars i:nth-child(4){ background:var(--color-crt-g); } .bars i:nth-child(5){ background:var(--color-accent); } .bars i:nth-child(6){ background:var(--color-crt-b); }
+
+/* 進場：先選要不要聲音（.go 之後才開演），播完自己退場；播的時候點一下可以跳過 */
+.intro{ position:fixed; inset:0; z-index:var(--z-intro); display:flex; flex-direction:column; justify-content:space-between; overflow:clip; background:var(--color-paper); color:var(--color-ink); }
+.intro.go{ cursor:pointer; animation:intro-out 380ms cubic-bezier(.7,0,.84,0) 10.4s forwards; }
+.intro .bars{ position:relative; z-index:1; height:24px; flex:none; }
+.intro.go .gate{ position:absolute; inset:0; justify-content:center; }
+.intro.go .gate button{ visibility:hidden; }
+/* 弟站在按鈕後面左右晃，按下去跳一下再往下退場 */
+.gate-di{ display:block; height:min(44vh,300px,60vw); width:auto; margin-bottom:calc(-1 * var(--space-lg) - 4px); transform-origin:50% 100%; animation:di-sway 1.5s ease-in-out infinite; }
+.gate .btn{ position:relative; }
+.intro.go .gate-di{ animation:di-leave 520ms ease-in forwards; }
+@keyframes di-sway{ 0%,100%{ transform:translateX(-14px) rotate(-5deg); } 50%{ transform:translateX(14px) rotate(5deg); } }
+@keyframes di-leave{ 0%{ transform:none; } 35%{ transform:translateY(-48px) scale(1.04); } 100%{ transform:translateY(110vh); } }
+.gate{ display:flex; flex-direction:column; align-items:center; gap:var(--space-lg); padding:var(--space-lg); }
+.gate .btn{ min-height:72px; padding-inline:var(--space-lg); font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); }
+.gate .soft{ text-align:center; }
+/* 開幕五幕：每幕在 --a 秒出現、演 --d 秒；字一個一個在 --a + --t + 第幾個 × --s 秒砸下來 */
+.show{ display:none; }
+.intro.go .show{ display:block; position:absolute; inset:0; }
+.sc{ --t:0s; --s:.06s; position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:var(--space-lg); font-family:var(--font-head); font-weight:900; line-height:1.15; text-align:center; background:var(--bg,var(--color-paper)); color:var(--fg,var(--color-ink)); visibility:hidden; animation:sc-on var(--d) linear var(--a); }
+.sc .l{ display:block; white-space:nowrap; }
+.sc .w{ display:inline-block; font-weight:inherit; animation:intro-pop 300ms cubic-bezier(.2,1.4,.4,1) calc(var(--a) + var(--t) + var(--i,0) * var(--s)) both; }
+.sc em{ font-style:normal; color:var(--color-accent); }
+.sc1{ font-size:min(13vw,9vh); }
+.sc2{ --bg:var(--color-shade); }
+.sc2 .hit{ position:relative; display:grid; place-items:center; animation:intro-slam 900ms cubic-bezier(.3,0,.4,1) calc(var(--a) + .62s); }
+.sc2 .big{ font-size:min(62vw,50vh); line-height:1; }
+.stamp{ position:absolute; width:min(88vw,66vh); height:auto; color:var(--color-crt-r); filter:drop-shadow(0 6px 0 var(--color-shade)); animation:stamp 260ms cubic-bezier(.5,0,.6,1.4) calc(var(--a) + .45s) both; }
+.sc3{ --bg:var(--color-accent); --fg:var(--color-accent-ink); gap:1vh; }
+.sc3 .s,.fc-banner .s{ font-size:min(10vw,7vh); }
+.sc3 .b,.fc-banner .b{ font-size:min(19vw,15vh); }
+.sc3 .m,.fc-banner .m{ font-size:min(10.6vw,8vh); }
+/* 洪、梁是梗：放大換色，壓一圈深色邊 */
+.sc3 .k,.fc-banner .k{ font-size:1.5em; line-height:1; color:var(--color-accent-2); text-shadow:3px 3px 0 var(--color-accent-ink),-2px -2px 0 var(--color-accent-ink),2px -2px 0 var(--color-accent-ink),-2px 2px 0 var(--color-accent-ink); }
+.sc4{ --fg:var(--color-accent-ink); font-size:min(80vw,62vh); line-height:1; }
+.sc5{ --bg:var(--color-accent); --fg:var(--color-accent-ink); font-size:min(23vw,36vh); line-height:1.1; }
+.sc5 .hit{ animation:intro-hit 320ms linear calc(var(--a) + 1s); }
+.show .skip{ position:absolute; z-index:2; right:var(--space-md); top:calc(32px + env(safe-area-inset-top)); padding:2px var(--space-xs); border-radius:var(--radius); background:var(--color-shade); color:var(--color-ink); font-size:var(--text-sm); font-weight:700; }
+@keyframes sc-on{ from,to{ visibility:visible; } }
+@keyframes stamp{ from{ opacity:0; transform:scale(2.6) rotate(-24deg); } 70%{ opacity:1; transform:scale(.94) rotate(3deg); } to{ opacity:1; transform:none; } }
+.no-intro .intro{ display:none; }
+@keyframes intro-pop{ from{ opacity:0; transform:scale(3.2) rotate(-12deg); } 60%{ opacity:1; } to{ opacity:1; transform:none; } }
+@keyframes intro-hit{ 0%{ transform:scale(1.14); } 30%{ transform:translate(-8px,5px) rotate(-2deg); } 60%{ transform:translate(6px,-4px) rotate(1deg); } 100%{ transform:none; } }
+/* 打叉落地：重壓一下再晃很久才停 */
+@keyframes intro-slam{ 0%{ transform:scale(1.22); } 12%{ transform:scale(.94) translate(-14px,9px) rotate(-3deg); } 26%{ transform:translate(12px,-8px) rotate(2.5deg); } 40%{ transform:translate(-9px,6px) rotate(-1.8deg); } 55%{ transform:translate(6px,-4px) rotate(1.2deg); } 70%{ transform:translate(-4px,3px) rotate(-.6deg); } 85%{ transform:translate(2px,-1px); } 100%{ transform:none; } }
+@keyframes intro-out{ to{ transform:translateY(-100%); visibility:hidden; } }
+
+.sound{ flex:none; display:grid; place-items:center; width:48px; height:48px; padding:0; background:transparent; border:0; border-radius:var(--radius); color:var(--color-accent-2); cursor:pointer; }
+.sound.off{ color:var(--color-muted); }
+.sound.off .wave,.sound:not(.off) .mute{ display:none; }
+
+/* 分頁 */
+.tabs{ position:sticky; top:0; z-index:var(--z-stick); background:var(--color-paper); border-bottom:1px solid var(--color-rule); }
+.tabs .wrap{ display:flex; gap:var(--space-xs); }
+.tab{ flex:1; min-height:52px; padding:0 4px; white-space:nowrap; background:transparent; border:0; border-bottom:4px solid transparent; color:var(--color-ink-2); font-weight:700; cursor:pointer; }
+.tab[aria-current]{ border-bottom-color:var(--color-accent); color:var(--color-ink); }
+
+main{ padding-block:var(--space-lg) calc(var(--space-xl) + env(safe-area-inset-bottom)); }
+section + section,.part:not(:empty):not(:first-child) ~ .part:not(:empty){ margin-top:var(--space-xl); }
+.head{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-sm); margin-bottom:var(--space-md); }
+.soft{ color:var(--color-muted); }
+.small{ font-size:var(--text-sm); }
+#left{ margin-top:var(--space-xs); }
+.offline{ padding:var(--space-sm) var(--space-md); margin-bottom:var(--space-md); border:var(--bar) solid var(--color-error); color:var(--color-error); border-radius:var(--radius); }
+
+/* 按鈕 */
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:var(--space-xs); min-height:48px; min-width:48px; padding:var(--space-xs) var(--space-md);
+  background:transparent; color:var(--color-ink); border:var(--bar) solid var(--color-muted); border-radius:var(--radius); font-weight:700; cursor:pointer; white-space:nowrap; }
+.btn.go{ background:var(--color-accent); color:var(--color-accent-ink); border-color:var(--color-ink); box-shadow:4px 4px 0 var(--color-accent-2); }
+.btn.warn{ border-color:var(--color-error); color:var(--color-error); }
+.btn.full{ width:100%; }
+.link{ min-height:44px; padding:0 var(--space-xs); background:transparent; border:0; color:var(--color-ink-2); text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.acts{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-top:var(--space-md); }
+button:disabled{ opacity:.5; cursor:not-allowed; }
+
+/* 輸入 */
+.fld{ display:block; }
+.fld > span{ display:block; margin-bottom:var(--space-xs); font-weight:700; }
+input,textarea{ width:100%; min-height:48px; padding:var(--space-sm); background:var(--color-paper-2); border:var(--bar) solid var(--color-muted); border-radius:var(--radius); font-size:var(--text-md); }
+textarea{ display:block; min-height:112px; resize:vertical; line-height:1.5; }
+::placeholder{ color:var(--color-muted); opacity:1; }
+.hint{ display:block; margin-bottom:var(--space-xs); font-style:normal; font-weight:700; color:var(--color-accent-2); }
+.inline{ display:flex; gap:var(--space-xs); margin-top:var(--space-sm); }
+.inline input{ flex:1; min-width:0; }
+.item .inline{ flex:1; margin:0; }
+
+/* 記分板 */
+.row{ border-bottom:1px solid var(--color-rule); padding:var(--space-sm); }
+.row:first-child{ border-top:1px solid var(--color-rule); }
+.line{ display:grid; grid-template-columns:1.5rem auto minmax(0,1fr) auto; align-items:center; gap:var(--space-xs); min-height:56px; }
+.rank{ font-weight:700; color:var(--color-muted); font-variant-numeric:tabular-nums; }
+.name{ font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); line-height:1.2; overflow-wrap:anywhere; }
+.score{ font-family:var(--font-figure); font-weight:700; font-size:var(--text-score); line-height:1; color:var(--color-accent-2); font-variant-numeric:tabular-nums; }
+.row.lead{ background:var(--color-accent); color:var(--color-accent-ink); }
+.row.lead .rank,.row.lead .score{ color:var(--color-accent-ink); }
+.pad{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-xs); margin-top:var(--space-xs); }
+.pad .btn{ padding-inline:0; }
+.row.lead .btn{ color:var(--color-accent-ink); border-color:var(--color-accent-ink); }
+.row.lead input{ color:var(--color-ink); border-color:var(--color-accent-ink); }
+.undo{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); margin-top:var(--space-lg); }
+/* 分隊：同一隊的列同一個底色；第一名改成一圈亮框，才看得出是哪一隊 */
+.tm-a{ --tc:var(--color-crt-r); }
+.tm-b{ --tc:var(--color-crt-b); }
+.row.tm-a,.row.tm-b{ background:color-mix(in oklab,var(--tc) 30%,var(--color-paper)); }
+.row.crown{ box-shadow:inset 0 0 0 4px var(--color-accent); }
+.row.crown .rank{ color:var(--color-accent-2); }
+.legend{ display:flex; flex-wrap:wrap; gap:var(--space-md); margin-bottom:var(--space-sm); font-weight:700; }
+.legend span{ display:inline-flex; align-items:center; gap:var(--space-xs); }
+.legend i{ width:18px; height:18px; border-radius:var(--radius); background:color-mix(in oklab,var(--tc) 30%,var(--color-paper)); box-shadow:inset 0 0 0 2px var(--tc); }
+.tpad{ display:grid; gap:var(--space-xs); margin-bottom:var(--space-lg); }
+.tp-row{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:var(--space-xs); padding:var(--space-xs) var(--space-sm); border-radius:var(--radius); background:color-mix(in oklab,var(--tc) 30%,var(--color-paper)); }
+.tp-name{ font-family:var(--font-head); font-weight:900; font-size:var(--text-lg); overflow-wrap:anywhere; }
+.tpad .link{ justify-self:start; }
+.multi{ padding:var(--space-md); border:var(--bar) solid var(--color-rule); border-radius:var(--radius); }
+.picks{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-xs); margin-top:var(--space-xs); }
+.picks .btn{ --face:32px; justify-content:flex-start; gap:4px; min-height:52px; padding-inline:4px; white-space:normal; overflow-wrap:anywhere; text-align:left; font-size:var(--text-sm); }
+.picks.len .btn{ justify-content:center; text-align:center; font-family:var(--font-figure); font-size:var(--text-md); }
+.picks .btn[aria-pressed=true]{ background:var(--color-accent-2); color:var(--color-accent-ink); border-color:var(--color-accent-2); }
+.seg{ display:flex; gap:var(--space-xs); }
+.seg .btn{ min-width:64px; max-width:34vw; overflow:hidden; text-overflow:ellipsis; }
+.seg .btn[aria-pressed=true]{ background:color-mix(in oklab,var(--tc) 60%,var(--color-paper)); border-color:var(--tc); color:var(--color-ink); }
+.grid2{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-sm); }
+
+/* 角色：半身，底邊是平的，往下沉時從底邊切掉，像躲到線後面 */
+.face{ --k:1; flex:none; display:block; width:var(--face,44px); height:var(--face,44px); clip-path:inset(-200% -100% 0 -100%); }
+.face img{ display:block; width:100%; height:100%; object-fit:contain; transform-origin:50% 100%; }
+.board .face{ --face:56px; --k:.5; }
+.view .face{ --face:80px; --k:1; align-self:end; margin-block:-8px calc(-1 * var(--space-sm)); }
+.with-face{ display:flex; align-items:center; gap:var(--space-xs); min-width:0; }
+/* 情緒：加分跳、大加分連跳、扣分發抖往下沉 */
+.m-hop img{ animation:m-hop 480ms ease-out both; }
+.m-party img{ animation:m-party 1200ms ease-in-out both; }
+.m-top img{ animation:m-top 900ms ease-in-out both; }
+.m-sad img{ animation:m-sad 1300ms ease-in-out both; }
+.m-slide img{ animation:m-slide 340ms ease-in-out both; }
+.board .face[style] img{ animation-delay:var(--t); }
+@keyframes m-hop{ 0%{ transform:scale(1.08,.88); } 40%{ transform:translateY(calc(var(--k) * -32%)) scale(.96,1.06); } 78%{ transform:scale(1.07,.92); } 100%{ transform:none; } }
+@keyframes m-party{ 0%,33%,66%{ transform:scale(1.08,.9); } 16%{ transform:translate(calc(var(--k) * -14%),calc(var(--k) * -30%)) rotate(calc(var(--k) * -12deg)); } 50%{ transform:translate(calc(var(--k) * 14%),calc(var(--k) * -30%)) rotate(calc(var(--k) * 12deg)); } 82%{ transform:translateY(calc(var(--k) * -42%)) scale(1.06); } 94%{ transform:scale(1.08,.9); } 100%{ transform:none; } }
+@keyframes m-top{ 0%{ transform:scale(1.14,.78); } 40%{ transform:translateY(calc(var(--k) * -60%)) scale(1.12) rotate(-6deg); } 66%{ transform:scale(1.2,.76); } 82%{ transform:translateY(calc(var(--k) * -12%)); } 100%{ transform:none; } }
+@keyframes m-sad{ 0%{ transform:none; filter:none; } 8%,24%{ transform:translateX(-7%) rotate(-3deg); } 16%,32%{ transform:translateX(7%) rotate(3deg); } 48%,76%{ transform:translateY(calc(var(--k) * 24%)) rotate(-5deg); filter:brightness(.55) saturate(.5); } 100%{ transform:none; filter:none; } }
+@keyframes m-slide{ 0%,100%{ transform:none; } 50%{ transform:translateY(12%) rotate(14deg); filter:brightness(.7); } }
+/* 舞台：整個畫面。人在左邊放到最大，字在右邊，其他人在底下排一排 */
+/* 寬的角色（張手、拿東西）不縮小，跟大家一樣高，多出來的往右伸 */
+.pop.stage{ --c:var(--color-accent); pointer-events:auto; cursor:pointer; inset:0; overflow:clip; display:grid; grid-template:auto minmax(0,1fr) auto / 54vw minmax(0,1fr); grid-template-areas:"quote quote" "char text" "crowd crowd";
+  padding-block:calc(16px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); background:var(--c); color:var(--color-accent-ink); text-align:left; transform:none; animation:none; }
+.pop.stage.minus{ --c:var(--color-paper-3); color:var(--color-ink); }
+.stage > .bars{ position:absolute; left:0; right:0; top:0; z-index:2; }
+.stage > .bars:last-child{ top:auto; bottom:0; }
+.st-rays{ position:absolute; left:27vw; top:50%; width:240vmax; height:240vmax; margin:-120vmax 0 0 -120vmax; border-radius:50%; background:repeating-conic-gradient(color-mix(in oklab,var(--c) 84%,white) 0 10deg,transparent 10deg 20deg); animation:st-spin 40s linear infinite; }
+.stage.minus .st-rays{ display:none; }
+.st-char{ --k:.36; grid-area:char; position:relative; align-self:end; display:flex; justify-content:center; justify-content:safe center; min-width:0; }
+.st-char img{ flex:none; display:block; height:min(62vh,100%); max-height:62vh; width:auto; max-width:100vw; object-fit:contain; object-position:50% 100%; transform-origin:50% 100%; }
+.st-text{ grid-area:text; position:relative; align-self:start; margin-top:10vh; min-width:0; padding-right:var(--space-sm); }
+.stage .pop-quote{ grid-area:quote; position:relative; max-width:none; padding:36px var(--space-md) 0; text-align:center; }
+.stage .pop-name{ font-size:calc(39vw / min(max(var(--len),2.6),4)); white-space:normal; overflow-wrap:anywhere; line-height:1.1; }
+.stage .pop-name.one{ font-size:calc(39vw / max(var(--fit),2.6)); white-space:nowrap; }   /* 英文名字縮小，不從中間斷開 */
+.stage .pop-d{ font-size:min(calc(42vw / max(var(--dlen),2)),30vh); }
+.stage .pop-lead{ margin:0 0 var(--space-xs); font-size:min(5.4vw,var(--text-xl)); line-height:1.3; }
+.st-crowd{ grid-area:crowd; position:relative; display:flex; justify-content:center; align-items:flex-end; min-height:40px; border-bottom:4px solid currentColor; }
+.st-crowd .face{ --k:.5; --face:min(84px,calc(94vw / max(var(--n),1))); }
+.st-crowd .face img{ animation:m-hop 700ms ease-out calc(300ms + var(--i) * 90ms) infinite both; }
+.stage.minus .st-crowd .face img{ animation:st-sway 900ms ease-in-out calc(var(--i) * -170ms) infinite alternate; }
+/* 剛跳出來：人從左邊衝進來、字從右邊；同一個人連續加分時不重來 */
+.stage:not(.hit) .st-char{ animation:st-left 420ms cubic-bezier(.2,1.3,.4,1) both; }
+.stage:not(.hit) .st-text{ animation:st-right 420ms cubic-bezier(.2,1.3,.4,1) 120ms both; }
+.stage .m-hop img{ animation:m-hop 800ms ease-out 350ms 3 both; }
+.stage .m-party img{ animation:m-party 1350ms ease-in-out 350ms 2 both; }
+.stage .m-top img{ animation:m-top 1100ms ease-in-out 250ms 2 both; }
+.stage .m-sad img{ animation:m-sad 2700ms ease-in-out 350ms both; }
+.stage .m-sway img{ animation:st-sway 900ms ease-in-out infinite alternate; }
+.st-q{ animation:st-sway 420ms ease-in-out infinite alternate; transform-origin:20% 100%; }
+@keyframes st-left{ from{ opacity:0; transform:translateX(-70%); } }
+@keyframes st-right{ from{ opacity:0; transform:translateX(60%); } }
+@keyframes st-sway{ from{ transform:rotate(-3.5deg); } to{ transform:rotate(3.5deg); } }
+@keyframes st-spin{ to{ transform:rotate(1turn); } }
+/* 角色進場：一個一個出來，最後全員合照。點一下跳過 */
+.st-skip{ position:absolute; z-index:3; right:var(--space-md); top:calc(20px + env(safe-area-inset-top)); font-size:var(--text-sm); font-weight:700; }
+.pop.family{ display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3vh; }
+.family .st-rays{ left:50%; }
+.family h2{ position:relative; font-size:min(13vw,12vh); }
+.fam{ --slot:calc(94vw / (var(--per) + .5)); --h:min(calc((70vh - 6em) / (1 + (var(--rows) - 1) * .55)),calc(var(--slot) * 2.5)); position:relative; display:flex; flex-direction:column; align-items:center; width:100%; }
+.fr{ display:flex; justify-content:center; transform:translateX(calc(var(--x) * var(--slot))); }
+.fr + .fr{ margin-top:calc(var(--h) * -.45); }   /* 前排擋住後排的腳 */
+.fam span{ --k:.25; position:relative; flex:none; display:flex; justify-content:center; width:var(--slot); animation:st-up 460ms cubic-bezier(.2,1.4,.4,1) calc(var(--i) * 70ms) both; }
+.fam img{ height:var(--h); width:auto; max-width:none; transform-origin:50% 100%; animation:m-hop 800ms ease-out calc(900ms + var(--i) * 110ms) 3 both; }
+@keyframes st-up{ from{ opacity:0; transform:translateY(60%); } }
+@media (orientation:landscape){
+  .pop.stage{ grid-template:auto auto minmax(0,1fr) auto / 42vw minmax(0,1fr); grid-template-areas:"char ." "char quote" "char text" "char crowd"; }
+  .st-rays{ left:21vw; }
+  .st-char{ --k:.14; grid-row:1 / -1; }
+  .st-char img{ height:86vh; max-height:none; max-width:46vw; }
+  .stage .pop-quote{ padding:max(6vh,32px) var(--space-md) 0 0; text-align:left; font-size:min(4.6vw,11vh); }
+  .stage .pop-quote.long{ font-size:min(3.1vw,7vh); }
+  .stage .pop-name{ font-size:min(calc(52vw / min(max(var(--len),2),6)),25vh); }
+  .stage .pop-name.one{ font-size:min(calc(50vw / max(var(--fit),2)),25vh); }
+  .stage .pop-d{ font-size:min(calc(48vw / max(var(--dlen),2)),34vh); }
+  .stage .pop-lead{ font-size:min(3vw,7vh); }
+  .st-crowd .face{ --face:min(17vh,calc(55vw / max(var(--n),1))); }
+  .st-text{ align-self:center; margin-top:0; }
+  .pop.family{ display:flex; gap:8vh; }
+}
+
+/* 弟從右邊探頭 */
+.di{ position:fixed; z-index:calc(var(--z-toast) + 1); right:0; bottom:calc(16vh + env(safe-area-inset-bottom)); height:min(34vh,42vw); pointer-events:none; visibility:hidden; transform:translateX(110%) rotate(8deg); transform-origin:100% 100%; transition:transform 260ms cubic-bezier(.3,0,.8,.4),visibility 0s 260ms; }
+.di.on{ visibility:visible; transform:translateX(26%) rotate(-14deg); transition:transform 380ms cubic-bezier(.2,1.5,.4,1); }
+.di img{ display:block; height:100%; width:auto; }
+.di.on img{ transform-origin:60% 100%; animation:di-nod 700ms ease-in-out 380ms infinite alternate; }
+@keyframes di-nod{ to{ transform:rotate(7deg); } }
+.di-note{ display:block; height:min(26vh,200px); width:auto; max-width:100%; margin-bottom:var(--space-md); }
+/* 選角色 */
+.chars{ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:var(--space-xs); margin:0; padding:0; border:0; min-width:0; }
+.char{ display:flex; flex-direction:column; align-items:center; padding:var(--space-xs) 0; background:transparent; color:var(--color-ink-2); border:var(--bar) solid var(--color-rule); border-radius:var(--radius); font-size:var(--text-sm); font-weight:700; cursor:pointer; }
+.char .face{ --face:min(52px,12.5vw); }
+@media (max-width:359px){ .chars{ gap:4px; } } /* 六欄在窄機也要 44px 寬 */
+.char.used{ color:var(--color-muted); }
+.char[aria-pressed=true]{ border-color:var(--color-accent-2); background:var(--color-paper-3); color:var(--color-accent-2); }
+.pick{ margin-top:var(--space-md); }
+.pick > p{ margin-bottom:var(--space-xs); font-weight:700; }
+.pick .soft{ font-weight:400; }
+.item.edit{ display:block; padding-block:var(--space-md); }
+
+/* 加分跳出來的大字，與往上走的那一列 */
+.pop{ position:fixed; z-index:var(--z-toast); left:0; right:0; top:50%; pointer-events:none; background:var(--color-accent); color:var(--color-accent-ink); text-align:center; transform:translateY(-50%) rotate(-4deg) scaleX(1.06); }
+.pop.on{ animation:pop-in 260ms cubic-bezier(.2,1.4,.4,1); }
+.pop.minus{ background:var(--color-paper-3); color:var(--color-ink); }
+.pop-in{ padding:min(var(--space-md),3vh) 28px; }   /* 帶子是斜的，左右多留一點字才不會貼邊 */
+.pop-name{ font-family:var(--font-head); font-weight:900; font-size:min(calc(84vw / max(var(--len),3)),8rem,28vh); line-height:1.15; white-space:nowrap; }
+.pop-d{ font-family:var(--font-figure); font-weight:700; font-size:min(calc(84vw / max(var(--dlen),3)),9rem,34vh); line-height:1; }
+.pop.hit .pop-d{ animation:pop-hit 180ms steps(2); }
+.pop-lead{ font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); }
+.pop-quote{ max-width:22em; margin-inline:auto; font-family:var(--font-head); font-weight:900; font-size:min(8.5vw,3rem,11vh); line-height:1.3; overflow-wrap:anywhere; text-wrap:balance; }
+.pop-quote.long{ font-size:min(5.6vw,2rem,7.5vh); }
+.pop-quote + .pop-lead{ margin-top:min(var(--space-md),2vh); font-size:min(var(--text-xl),7.5vh); }
+.dots{ display:inline-flex; gap:.25em; margin-left:.25em; }
+.dots i{ font-style:normal; }
+.dots.run i{ animation:dot 1ms linear backwards; }
+.dots.run i:nth-child(1){ animation-delay:400ms; } .dots.run i:nth-child(2){ animation-delay:1000ms; } .dots.run i:nth-child(3){ animation-delay:1600ms; }
+@keyframes dot{ from{ opacity:0; } }
+.pop-wait{ visibility:hidden; }
+.pop.still{ animation:none; }
+.pop.hit .pop-who{ animation:pop-who 320ms cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop-who{ from{ opacity:0; transform:scale(2.6) rotate(-8deg); } }
+/* 主持人要繼續按，縮成底下一條 */
+.pop.slim{ top:auto; left:var(--space-md); right:var(--space-md); bottom:calc(var(--space-md) + env(safe-area-inset-bottom)); max-width:440px; margin-inline:auto; border-radius:var(--radius); transform:none; }
+.pop.slim.on{ animation:none; }
+.pop.slim .bars{ display:none; }
+.pop.slim .pop-in{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); padding:var(--space-xs) var(--space-md); }
+.pop.slim .pop-name{ font-size:var(--text-xl); min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.pop.slim .pop-d{ font-size:var(--text-score); }
+@keyframes pop-in{ from{ opacity:0; transform:translateY(-50%) rotate(10deg) scale(2.2); } }
+@keyframes pop-hit{ 0%{ transform:scale(1.3); } }
+.row{ scroll-margin-block:72px 16px; }
+.row.climb{ position:relative; z-index:1; background:var(--color-paper-3); box-shadow:inset 0 0 0 3px var(--color-accent-2); }
+
+/* 禮物 */
+.names{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-sm); margin-top:var(--space-md); }
+.names .btn{ min-height:56px; white-space:normal; overflow-wrap:anywhere; }
+.quote{ font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); line-height:1.4; overflow-wrap:anywhere; white-space:pre-line; }
+.mine{ padding:var(--space-md); margin-block:var(--space-md); background:var(--color-paper-2); border:var(--bar) solid var(--color-accent-2); border-radius:var(--radius); }
+.lock{ display:flex; align-items:center; gap:var(--space-xs); font-weight:700; color:var(--color-accent-2); }
+.gift{ display:grid; grid-template-columns:4.25rem minmax(0,1fr); gap:var(--space-sm); padding-block:var(--space-lg); border-bottom:1px solid var(--color-rule); }
+.names,.owner,.item{ --face:56px; }
+.names .btn{ justify-content:flex-start; text-align:left; padding-inline:var(--space-xs); }
+.gift .score{ font-size:2.25rem; color:var(--color-accent); }   /* 兩位數也要放得進左邊那欄 */
+.gift:nth-child(even) .score{ color:var(--color-accent-2); }
+.owner{ display:flex; align-items:center; gap:var(--space-xs); margin-top:var(--space-xs); font-weight:700; color:var(--color-accent-2); }
+.owner.fresh{ animation:pop-who 320ms cubic-bezier(.2,1.4,.4,1); transform-origin:left center; }
+
+.list{ margin-top:var(--space-md); }
+.item{ display:flex; align-items:center; gap:var(--space-xs); min-height:64px; padding-block:var(--space-xs); border-bottom:1px solid var(--color-rule); }
+.item .who{ flex:1; min-width:0; overflow-wrap:anywhere; font-weight:700; }
+.foot{ margin-top:var(--space-xl); text-align:center; }
+.toast{ position:fixed; z-index:var(--z-toast); left:16px; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); max-width:440px; margin-inline:auto; padding:var(--space-sm) var(--space-md);
+  background:var(--color-ink); color:var(--color-accent-ink); border-radius:var(--radius); font-weight:700; text-align:center; pointer-events:none; }
+.toast:empty{ padding:0; }
+
+@media (hover:hover){
+  .btn:hover:not(:disabled),.tab:hover,.char:hover{ background:var(--color-paper-3); color:var(--color-ink); }
+  .btn.go:hover:not(:disabled),.row.lead .btn:hover:not(:disabled){ background:var(--color-accent-2); color:var(--color-accent-ink); }
+}
+/* 按下回饋放最後，才不會被狀態樣式蓋掉（SPEC 第 3 節） */
+button.btn:active:not(:disabled),button.btn.go:active:not(:disabled),.row.lead button.btn:active:not(:disabled){ background:var(--color-accent-2); color:var(--color-accent-ink); }
+button.tab:active,button.link:active{ color:var(--color-accent-2); }
+button.char:active,button.char[aria-pressed=true]:active{ background:var(--color-accent-2); color:var(--color-accent-ink); }
+button.sound:active{ background:var(--color-paper-3); color:var(--color-ink); }
+button:focus-visible,input:focus-visible,textarea:focus-visible{ outline:3px solid var(--color-accent-2); outline-offset:2px; }
+.row.lead :focus-visible{ outline-color:var(--color-accent-ink); }
+
+@media (min-width:700px){
+  :root{ --text-title:3.5rem; --text-score:3.5rem; }
+  .names{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .board .name{ font-size:2rem; }
+  .char .face{ --face:64px; }
+}
+/* 角色進場（直拿）：字在上面一整排，人在下面放大 */
+@media (orientation:portrait){
+  .pop.stage.parade:not(.family){ grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr); grid-template-areas:"quote" "text" "char" "crowd"; text-align:center; }
+  .parade .st-rays{ left:50%; top:58%; }
+  .parade .st-char{ z-index:1; align-self:stretch; align-items:flex-end; }   /* 人跳起來可以蓋到字，字不蓋人 */
+  .parade .st-char img{ height:100%; max-height:none; max-width:100vw; }
+  .parade .st-text{ align-self:auto; margin:0; padding:calc(var(--space-lg) + 8px) var(--space-md) var(--space-xs); }
+  .parade .pop-name{ font-size:min(calc(66vw / max(var(--len),2)),11vh); }
+  .parade .pop-name.one{ font-size:min(calc(66vw / max(var(--fit),2)),11vh); }
+  .stage.parade:not(.hit) .st-char{ animation-name:st-up; }
+  .stage.parade:not(.hit) .st-text{ animation-name:st-up; }
+}
+/* 專心模式：主持人按下去，大家都看到同一個畫面；點一下問要不要離開 */
+.focus{ position:fixed; inset:0; z-index:calc(var(--z-toast) + 3); display:flex; flex-direction:column; overflow:clip; background:var(--color-paper); color:var(--color-ink); cursor:pointer; }
+.focus[hidden]{ display:none; }
+.focus > .bars{ position:relative; z-index:1; height:16px; flex:none; }
+.focus > .bars:first-child{ height:calc(16px + env(safe-area-inset-top)); }
+.focus > .bars:last-child{ height:calc(16px + env(safe-area-inset-bottom)); }
+.focus .st-rays{ left:50%; }
+.focus:focus{ outline:none; }
+.fc-page{ position:relative; flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:var(--space-lg) max(var(--space-md),env(safe-area-inset-right)) var(--space-lg) max(var(--space-md),env(safe-area-inset-left)); text-align:center; font-family:var(--font-head); font-weight:900; line-height:1.15; }
+.fc-page > :not(.st-rays):not(.fc-conf):not(.gi-pts):not(.dr-ready){ position:relative; }
+/* 白板：字照多少自動縮放，下面可以排一排小角色 */
+.fc-text{ flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.fc-text span{ display:block; max-width:100%; line-height:1.25; white-space:pre-wrap; overflow-wrap:anywhere; }
+.fc-text.empty span::before{ content:"……"; color:var(--color-muted); }
+.fc-line{ flex:none; display:flex; align-items:flex-end; width:100%; height:min(18vh,130px); border-bottom:4px solid var(--color-accent); }
+.fc-line[hidden]{ display:none; }
+.fc-line span{ flex:1 1 0; min-width:0; height:100%; }
+.fc-line img{ display:block; width:100%; height:100%; object-fit:contain; object-position:50% 100%; transform-origin:50% 100%; animation:fc-bob 1.4s ease-in-out calc(var(--i) * -.23s) infinite alternate; }
+@keyframes fc-bob{ to{ transform:translateY(-6%) rotate(2deg); } }
+/* 合照字幅 */
+.fc-banner{ --c:var(--color-accent); background:var(--color-accent); color:var(--color-accent-ink); gap:1vh; }
+.fc-banner .l{ display:block; white-space:nowrap; }
+/* 打擊犯罪（原本的鵬程萬里頁） */
+.fc-grad{ --c:var(--color-accent-2); --k:.2; justify-content:flex-start; background:var(--color-accent-2); color:var(--color-accent-ink); padding-bottom:0; }
+.fc-grad h2{ font-size:min(calc(94vw / 9.4),16vh); white-space:nowrap; line-height:1.2; }
+.fc-grad h2 .gr{ display:block; }
+.fc-grad h2 .gl + .gl{ margin-left:.4em; }   /* 打擊犯罪、薪水翻倍同一行，中間空一點 */
+/* 一個字一個字砸下來，每個字一個顏色、壓深色粗邊；時間跟 Sfx 的 grad 對好（.25 秒起每 .32 秒一個） */
+.fc-grad h2 b{ display:inline-block; color:var(--cc); text-shadow:4px 4px 0 var(--color-accent-ink),-2px -2px 0 var(--color-accent-ink),2px -2px 0 var(--color-accent-ink),-2px 2px 0 var(--color-accent-ink),0 3px 0 var(--color-accent-ink); animation:intro-pop 360ms cubic-bezier(.2,1.4,.4,1) var(--t) both; }
+.fc-who{ flex:1; min-height:0; display:flex; align-items:flex-end; justify-content:center; width:100%; margin-top:2vh; }
+.fc-who img{ height:100%; width:auto; max-width:100vw; object-fit:contain; transform-origin:50% 100%; animation:st-up 520ms cubic-bezier(.2,1.4,.4,1) 2.75s both,m-party 1350ms ease-in-out 3.3s 3; }
+.fc-conf{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.fc-conf i{ position:absolute; top:-6vh; left:var(--x); width:10px; height:16px; background:var(--cc); animation:fc-fall var(--d) linear var(--w) infinite; }
+@keyframes fc-fall{ to{ transform:translateY(118vh) rotate(var(--r)); } }
+/* 要離開嗎 */
+.fc-ask{ position:absolute; z-index:4; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; gap:var(--space-md); width:min(320px,86vw); padding:var(--space-lg); background:var(--color-paper-2); color:var(--color-ink); border:var(--bar) solid var(--color-rule); border-radius:var(--radius); box-shadow:0 10px 0 var(--color-shade); cursor:auto; text-align:center; }
+.fc-ask p{ font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); }
+.fc-ask .acts{ justify-content:center; margin-top:0; }
+/* 隨機分隊投影：一個一個先在中間亮相，再滑到自己那一隊（--dx --dy 由 fitDraw 量好） */
+.dr{ justify-content:flex-start; gap:1.6vh; padding:var(--space-md) max(var(--space-md),env(safe-area-inset-right)) var(--space-md) max(var(--space-md),env(safe-area-inset-left)); }
+.dr-ready{ position:absolute; z-index:4; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; font-family:var(--font-head); font-weight:900; font-size:min(15vw,14vh); line-height:1.2; color:var(--color-accent-2); text-shadow:5px 5px 0 var(--color-shade); background:var(--color-paper); pointer-events:none; animation:dr-cover 3.2s linear calc(var(--ready) - 3.2s) both; }
+.dr-ready span{ display:block; animation:dr-ready 3.2s ease-in-out calc(var(--ready) - 3.2s) both; }   /* 只有字在晃，底色不動才不會蓋到上下彩條 */
+@keyframes dr-cover{ 0%,92%{ opacity:1; } 100%{ opacity:0; visibility:hidden; } }
+@keyframes dr-ready{ 0%{ opacity:0; transform:scale(.6); } 12%{ opacity:1; transform:scale(1.06); } 20%{ transform:none; } 30%,50%,70%{ transform:scale(1.04) rotate(-1deg); } 40%,60%,80%{ transform:scale(1.04) rotate(1deg); } 90%{ opacity:1; transform:none; } 100%{ opacity:0; transform:scale(1.4); visibility:hidden; } }
+.dr-title{ display:grid; font-size:min(9vw,7vh); line-height:1.15; color:var(--color-accent-2); text-shadow:4px 4px 0 var(--color-shade); }
+.dr-title span{ grid-area:1/1; }
+.dr-title .a{ animation:intro-pop 420ms cubic-bezier(.2,1.4,.4,1) var(--ready) both,dr-out 300ms ease-in var(--end) forwards; }
+.dr-title .b{ animation:intro-pop 480ms cubic-bezier(.2,1.4,.4,1) calc(var(--end) + .2s) both; }
+.dr-cols{ flex:1; min-height:0; width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-sm); }
+.dr-side{ display:flex; flex-direction:column; gap:1vh; min-height:0; padding:var(--space-sm); border-radius:var(--radius); background:color-mix(in oklab,var(--tc) 38%,var(--color-paper)); }
+.dr-side h3{ font-family:var(--font-head); font-weight:900; font-size:min(6.4vw,5.4vh); text-align:center; }
+.dr-side.done h3{ animation:dr-pulse 700ms ease-out var(--end) both; }   /* 隊名一開始就在，分完跳一下 */
+@keyframes dr-pulse{ 0%,100%{ transform:none; } 45%{ transform:scale(1.3); } }
+.dr-side ol{ display:grid; grid-template-columns:repeat(var(--cols,1),minmax(0,1fr)); gap:.8vh var(--space-sm); align-content:start; }
+@media (orientation:landscape){ .dr-side ol{ --cols:2; } }
+.dr-p{ --face:min(10vw,7.6vh); position:relative; z-index:3; justify-self:start; max-width:100%; display:flex; align-items:center; gap:.35em; min-width:0; font-family:var(--font-head); font-weight:900; font-size:min(4.6vw,4.2vh); line-height:1.2; opacity:0; animation:dr-deal 1.3s cubic-bezier(.3,.7,.3,1) var(--d) both; }
+.dr-p span:last-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@keyframes dr-deal{ 0%{ opacity:0; transform:translate(var(--dx,0px),var(--dy,0px)) scale(.4); } 15%,55%{ opacity:1; transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--dk,2.2)); } 100%{ opacity:1; transform:none; } }
+@keyframes dr-out{ to{ opacity:0; transform:scale(.9); } }
+/* 交換禮物投影：句子排成卡片，揭曉過的寫上是誰送的；字大小由 fitGift 量 */
+.fc-gift{ justify-content:flex-start; gap:1.6vh; padding:var(--space-md) max(var(--space-md),env(safe-area-inset-right)) var(--space-md) max(var(--space-md),env(safe-area-inset-left)); }
+.fc-gift h2{ font-size:min(9vw,7vh); line-height:1.15; color:var(--color-accent-2); text-shadow:4px 4px 0 var(--color-shade); }
+.fg-body:not(.fg-list){ flex:1; display:flex; width:100%; }
+.fg-wait{ margin:auto; font-family:var(--font-head); font-weight:900; font-size:min(12vw,12vh); line-height:1.2; }
+.fg-list{ flex:1; min-height:0; width:100%; display:grid; grid-template-columns:repeat(var(--cols,1),minmax(0,1fr)); align-content:center; gap:1.2vh var(--space-sm); overflow:hidden; }
+@media (orientation:landscape){ .fg-list{ --cols:2; } }
+.fg-list li{ display:flex; gap:.5em; align-items:flex-start; padding:.45em .6em; border-radius:var(--radius); background:var(--color-surface); text-align:left; }
+.fg-list li > b{ flex:none; font-family:var(--font-head); font-weight:900; color:var(--color-accent-2); }
+.fg-list p{ margin:0; overflow-wrap:anywhere; }
+.fg-list .owner{ --face:1.8em; margin-top:.2em; }
+/* 主持人的「遊戲」分頁 */
+/* 投影中：主持人自己的畫面四周圍一圈藍框，提醒大家正在看 */
+body.casting::after{ content:''; position:fixed; inset:0; z-index:calc(var(--z-toast) + 2); border:6px solid var(--color-crt-b); pointer-events:none; }
+.fc-pages .btn[aria-pressed=true]{ background:var(--color-accent); color:var(--color-accent-ink); border-color:var(--color-ink); }
+.check{ display:flex; align-items:center; gap:var(--space-sm); min-height:44px; margin-top:var(--space-sm); cursor:pointer; }
+.check input{ width:24px; height:24px; accent-color:var(--color-accent); }
+/* 投影中有人加減分：先藏起來（動畫照跑），演完再回來 */
+.focus.hold{ visibility:hidden; pointer-events:none; }
+/* 整隊（或好幾個人）一起加分，一起慶祝 */
+.pop.group h2{ position:relative; max-width:100%; padding-inline:var(--space-md); font-size:min(9vw,10vh); text-align:center; }
+.pop.group .pop-d{ position:relative; font-size:min(24vw,19vh); }
+.group.minus .fam img{ animation:m-sad 2700ms ease-in-out 350ms both; }
+/* 遊戲說明：上面線條小動畫，說明一句一句出來，最後停在大大的遊戲名稱與摘要（--end 是說明收掉的時間） */
+.gi{ justify-content:flex-start; gap:2vh; padding-block:var(--space-md); }
+/* 名稱一直在最上面；小圖先在中間大大地畫，畫完縮到名稱旁邊（位移量由 fitIntro 量好給 --dx --dy --k） */
+.gi-head{ flex:none; display:flex; align-items:center; justify-content:center; gap:var(--space-sm); max-width:100%; }
+.gi{ --aw:min(30vw,22vh); }
+.gi-art{ flex:none; width:var(--aw); aspect-ratio:200/120; color:var(--color-ink); z-index:1; animation:gi-shrink 700ms cubic-bezier(.6,0,.2,1) 2.3s both; }
+@keyframes gi-shrink{ from{ transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--k,1)); } to{ transform:none; } }
+.gi-art svg{ width:100%; height:100%; overflow:visible; fill:none; stroke:currentColor; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+.gi-art .dw{ stroke-dasharray:1 1; stroke-dashoffset:1; animation:gi-draw 700ms ease-out var(--d,0s) both; }   /* 還沒畫之前整條藏起來，不然圓頭會先冒出一個點 */
+.gi-art .hl{ stroke:var(--color-accent-2); }
+.gi-art .hot{ stroke:var(--color-accent); }
+.gi-art .win{ stroke:var(--color-accent-2); stroke-width:7; }
+.gi-art text{ fill:currentColor; stroke:none; font-family:var(--font-head); font-weight:900; font-size:13px; text-anchor:middle; animation:gi-fade 400ms ease-out var(--d,0s) both; }
+.a-needle{ transform-origin:100px 96px; animation:a-needle 1.6s ease-in-out 1.4s infinite alternate; }
+.a-grain{ stroke:var(--color-accent-2); opacity:0; animation:a-fall 900ms linear calc(1.6s + var(--i) * .3s) infinite; }
+.a-bottle{ animation:a-push 3.2s cubic-bezier(.15,.7,.3,1) 1.6s infinite; }
+.a-ball{ fill:var(--color-accent-2); stroke:none; animation:a-kick 3s ease-in-out 1.6s infinite; }
+.gi-art .dw.a-hit{ animation:gi-draw 700ms ease-out var(--d,0s) both,a-hit 3s steps(1) 1.6s infinite; }
+.a-arm1{ transform-origin:80px 48px; animation:a-wave 500ms ease-in-out 1.4s infinite alternate; }
+.a-arm2{ transform-origin:80px 48px; animation:a-wave2 430ms ease-in-out 1.4s infinite alternate; }
+.gi-art .a-q{ font-size:30px; fill:var(--color-accent-2); transform-origin:160px 32px; animation:gi-fade 400ms ease-out 1.5s both,st-sway 420ms ease-in-out 1.5s infinite alternate; }
+@keyframes a-needle{ from{ transform:rotate(-55deg); } to{ transform:rotate(35deg); } }
+@keyframes a-fall{ 0%{ opacity:1; transform:none; } 85%{ opacity:1; } 100%{ opacity:0; transform:translateY(30px); } }
+@keyframes a-push{ 0%{ transform:none; opacity:1; } 45%,80%{ transform:translateX(128px); opacity:1; } 92%{ transform:translateX(128px); opacity:0; } 100%{ transform:none; opacity:0; } }
+@keyframes a-kick{ 0%,15%{ transform:none; opacity:1; } 55%,85%{ transform:translate(38px,40px); opacity:1; } 92%{ transform:translate(38px,40px); opacity:0; } 100%{ transform:none; opacity:0; } }
+@keyframes a-hit{ 0%{ stroke:currentColor; } 55%{ stroke:var(--color-accent); } 85%{ stroke:currentColor; } }
+@keyframes a-wave{ to{ transform:rotate(-50deg); } }
+@keyframes a-wave2{ to{ transform:rotate(55deg); } }
+.gi-lines{ margin-block:auto; display:flex; flex-direction:column; gap:1.4vh; font-family:var(--font-head); font-weight:900; font-size:min(7.4vw,5.8vh); line-height:1.3; text-align:center; }
+.gi-lines li{ animation:gi-line 520ms cubic-bezier(.2,1.3,.4,1) calc(3.1s + var(--i) * 2.4s) both; }
+.gi-lines li:last-child{ color:var(--color-accent-2); }
+.gi-name{ font-size:min(calc((88vw - var(--aw)) / max(var(--fit),2)),14vh); white-space:nowrap; line-height:1.1; color:var(--color-accent-2); text-shadow:4px 4px 0 var(--color-shade); animation:intro-pop 420ms cubic-bezier(.2,1.4,.4,1) .2s both; }
+/* 分數：每個遊戲畫面都固定在右下角（秤米開始後不放） */
+.fc-page > .gi-pts{ position:absolute; z-index:2; bottom:var(--space-sm); right:max(var(--space-sm),env(safe-area-inset-right)); max-width:48vw; padding:.25em .6em; background:var(--color-accent-2); color:var(--color-accent-ink); border-radius:var(--radius); font-family:var(--font-head); font-weight:900; font-size:min(4.4vw,4.2vh); line-height:1.35; text-align:right; white-space:pre-line; }
+.gi .gi-pts{ animation:gi-line 500ms ease-out calc(var(--end) + .6s) both; }
+.gi,.mm{ padding-bottom:calc(var(--space-md) + min(4.4vw,4.2vh) * 2.7 + 12px); }   /* 右下角分數牌的位置先讓出來 */
+@keyframes gi-draw{ 0%{ stroke-dashoffset:1; opacity:0; } 1%{ opacity:1; } 100%{ stroke-dashoffset:0; opacity:1; } }
+@keyframes gi-fade{ from{ opacity:0; } }
+@keyframes gi-line{ from{ opacity:0; transform:translateY(40%) scale(.9); } }
+/* 秤重：左右各一隊 */
+.fc-page.rc{ flex-direction:row; align-items:stretch; padding:0; }
+.rc-half{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2vh; padding:var(--space-md); text-align:center; background:color-mix(in oklab,var(--tc) 38%,var(--color-paper)); }
+.rc-half.won{ box-shadow:inset 0 0 0 6px var(--color-accent-2); }
+.rc-team{ font-family:var(--font-head); font-weight:900; font-size:min(8vw,8vh); line-height:1.15; overflow-wrap:anywhere; }
+.rc-lab{ font-weight:700; font-size:min(4.4vw,4vh); color:var(--color-ink-2); }
+.rc-num{ font-family:var(--font-head); font-weight:900; font-size:min(12vw,15vh); line-height:1; font-variant-numeric:tabular-nums; }
+.rc-num small{ font-size:.35em; margin-left:.15em; }
+.rc-got{ display:flex; flex-direction:column; align-items:center; gap:1vh; }
+.rc-got .rc-num{ color:var(--color-accent-2); }
+.rc-diff{ font-family:var(--font-head); font-weight:900; font-size:min(5.6vw,5.4vh); }
+.rc-win{ display:inline-block; padding:.1em .5em; background:var(--color-accent-2); color:var(--color-accent-ink); border-radius:var(--radius); font-family:var(--font-head); font-weight:900; font-size:min(7vw,7vh); animation:intro-pop 420ms cubic-bezier(.2,1.4,.4,1) both; }
+/* 推寶特瓶：誰在推＋拉霸 */
+.bt{ gap:2.4vh; }
+.bt-who{ display:flex; align-items:flex-end; justify-content:center; gap:var(--space-md); min-height:min(30vh,40vw); }
+.bt-who img{ height:min(30vh,40vw); width:auto; transform-origin:50% 100%; animation:m-hop 800ms ease-out 3; }
+.bt-who p{ font-family:var(--font-head); font-weight:900; font-size:min(9vw,8vh); line-height:1.1; overflow-wrap:anywhere; }
+.bt-who small{ display:block; font-size:.45em; color:var(--color-ink-2); }
+.bt-reel{ display:grid; place-items:center; min-width:min(70vw,64vh); min-height:min(30vh,46vw); padding:var(--space-md); border:6px solid var(--color-accent-2); border-radius:var(--radius); background:var(--color-paper-2); font-family:var(--font-head); font-weight:900; font-size:min(calc(70vw / max(var(--fit,1),1.2)),22vh); line-height:1.25; }
+.bt-reel.spin span{ opacity:.75; }
+.bt-reel.land{ background:var(--color-accent-2); color:var(--color-accent-ink); animation:pop-hit 260ms steps(2); }
+.bt-items{ display:flex; flex-wrap:wrap; justify-content:center; gap:var(--space-xs); font-weight:700; font-size:min(5vw,4vh); }
+.bt-items li{ padding:.1em .6em; border:var(--bar) solid var(--color-rule); border-radius:var(--radius); }
+.bt-items li.on{ border-color:var(--color-accent-2); color:var(--color-accent-2); }
+/* 比手畫腳：倒數、計時、題目、答對數 */
+.mm{ justify-content:space-between; gap:2vh; }
+.mm-top{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:var(--space-sm); font-family:var(--font-head); font-weight:900; font-size:min(6vw,5vh); }
+.mm-chip{ padding:.05em .5em; border-radius:var(--radius); background:color-mix(in oklab,var(--tc) 55%,var(--color-paper)); color:var(--color-ink); }
+.mm-main{ flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2vh; text-align:center; }
+.mm-time{ font-family:var(--font-figure); font-weight:700; font-size:min(18vw,16vh); line-height:1; font-variant-numeric:tabular-nums; }
+.mm-time.hurry{ color:var(--color-crt-r); }
+.mm-q{ font-family:var(--font-head); font-weight:900; font-size:min(calc(86vw / max(var(--fit),2)),30vh); line-height:1.1; color:var(--color-accent-2); overflow-wrap:anywhere; animation:intro-pop 300ms cubic-bezier(.2,1.4,.4,1) both; }
+.mm-n{ font-family:var(--font-head); font-weight:900; font-size:min(8vw,7vh); }
+.mm-n b{ font-family:var(--font-figure); color:var(--color-accent-2); font-size:1.3em; }
+.mm-big{ font-family:var(--font-figure); font-weight:700; font-size:min(60vw,55vh); line-height:1; color:var(--color-accent-2); animation:intro-pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
+.mm-say{ font-family:var(--font-head); font-weight:900; font-size:min(14vw,13vh); line-height:1.15; animation:intro-pop 420ms cubic-bezier(.2,1.4,.4,1) both; }
+.mm-table{ display:grid; gap:.6vh; font-weight:700; font-size:min(4.6vw,4vh); }
+.mm-table li{ display:flex; justify-content:center; gap:var(--space-sm); font-variant-numeric:tabular-nums; }
+.mm-table .w{ color:var(--color-accent-2); }
+/* 主持人那邊的遊戲控制 */
+.gm{ margin-top:var(--space-lg); padding-top:var(--space-md); border-top:1px solid var(--color-rule); }
+.gm h3{ margin:var(--space-md) 0 var(--space-sm); font-family:var(--font-head); font-weight:900; font-size:var(--text-lg); }
+.gm h3:first-child{ margin-top:0; }
+.btn.big-go{ width:100%; min-height:96px; font-size:var(--text-xl); }
+.mm-host{ margin-block:var(--space-md); padding:var(--space-md); background:var(--color-paper-2); border:var(--bar) solid var(--color-accent-2); border-radius:var(--radius); text-align:center; }
+.mm-host .q{ font-family:var(--font-head); font-weight:900; font-size:min(15vw,4rem); line-height:1.15; color:var(--color-accent-2); overflow-wrap:anywhere; }
+.mm-host .t{ font-family:var(--font-figure); font-weight:700; font-size:var(--text-xl); }
+.fc-sub{ margin-top:var(--space-md); font-weight:700; }
+/* 接電視、投影：列高照人數縮，盡量一個畫面看完全部的人 */
+@media (min-width:1000px){
+  .board.view{ --h:clamp(40px,calc((100vh - 290px) / var(--n)),120px); }
+  .view .row{ padding-block:0; }
+  .view .line{ min-height:calc(var(--h) - 1px); }
+  .view .face{ --face:calc(var(--h) - 3px); margin-block:0; }
+  .view .name{ font-size:min(2rem,calc(var(--h) * .5)); }
+  .view .score{ font-size:calc(var(--h) * .68); }
+}
+/* 手機橫拿很矮，大字縮小讓出站人的位置 */
+@media (max-height:500px){
+  .gate-di{ height:32vh; }
+  .di{ height:27vh; bottom:13vh; }
+  .stage .st-text{ padding-right:14vw; }
+  .stage .pop-name{ font-size:min(calc(42vw / min(max(var(--len),2),6)),25vh); }
+  .stage .pop-name.one{ font-size:min(calc(42vw / max(var(--fit),2)),25vh); }
+}
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{ animation:none !important; transition:none !important; }
+  .intro{ display:none; } .gi-art .dw{ stroke-dashoffset:0; } .dr-p{ opacity:1; } .dr-ready{ display:none; } }
+</style>
+</head>
+<body>
+<div class="intro" id="intro"><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="gate"><img class="gate-di" id="gateDi" alt=""><button class="btn go" id="goSound"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>開聲音進場</button><button class="link" id="goMute">靜音進場</button></div><div class="show" aria-hidden="true"><div class="sc sc1" style="--a:0.15s;--d:2.65s;--s:.055s"><span class="l"><b class="w" style="--i:0">你</b><b class="w" style="--i:1">們</b><b class="w" style="--i:2">以</b><b class="w" style="--i:3">為</b><b class="w" style="--i:4">今</b><b class="w" style="--i:5">天</b></span><span class="l"><b class="w" style="--i:6">只</b><b class="w" style="--i:7">是</b><b class="w" style="--i:8">來</b><b class="w" style="--i:9">交</b><b class="w" style="--i:10">換</b></span><span class="l"><em><b class="w" style="--i:11">廢</b><b class="w" style="--i:12">物</b></em><b class="w" style="--i:13">的</b><b class="w" style="--i:14">嗎</b><b class="w" style="--i:15">？</b></span></div><div class="sc sc2" style="--a:2.8s;--d:1.6s"><div class="hit"><b class="w big">錯</b><svg class="stamp" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" aria-hidden="true"><path d="M16 16 84 84M84 16 16 84"/></svg></div></div><div class="sc sc3" style="--a:4.4s;--d:2.2s"><span class="l s" style="--t:0s"><b class="w" style="--i:0">第</b><b class="w" style="--i:1">二</b><b class="w" style="--i:2">屆</b></span><span class="l b" style="--t:.3s;--s:.1s"><b class="w k" style="--i:0">洪</b><b class="w" style="--i:1">圖</b><b class="w" style="--i:2">大</b><b class="w" style="--i:3">展</b></span><span class="l b" style="--t:.85s;--s:.1s"><b class="w" style="--i:0">前</b><b class="w" style="--i:1">途</b><b class="w" style="--i:2">無</b><b class="w k" style="--i:3">梁</b></span><span class="l m" style="--t:1.35s;--s:.08s"><b class="w" style="--i:0">運</b><b class="w" style="--i:1">動</b><b class="w" style="--i:2">會</b></span></div><div class="sc sc4" style="--a:6.6s;--d:0.45s;--bg:var(--color-accent-2)"><b class="w">正</b></div><div class="sc sc4" style="--a:7.05s;--d:0.45s;--bg:var(--color-crt-c)"><b class="w">式</b></div><div class="sc sc4" style="--a:7.5s;--d:0.45s;--bg:var(--color-accent)"><b class="w">開</b></div><div class="sc sc4" style="--a:7.95s;--d:0.55s;--bg:var(--color-crt-r)"><b class="w">始</b></div><div class="sc sc5" style="--a:8.5s;--d:3s;--t:.15s;--s:.12s"><div class="hit"><span class="l"><b class="w" style="--i:0">就</b><b class="w" style="--i:1">看</b><b class="w" style="--i:2">你</b></span><span class="l"><b class="w" style="--i:3">多</b><b class="w" style="--i:4">厲</b><b class="w" style="--i:5">害</b><b class="w" style="--i:6">！</b></span></div></div><span class="skip">點一下跳過</span></div><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<script>document.getElementById('gateDi').src = CHAR_DIR + 'di-hi.webp';</script>
+<header class="mast"><div class="wrap"><h1>就看你多厲害！</h1><button class="sound" id="sound" aria-label="聲音" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/><path class="mute" d="M23 9l-6 6M17 9l6 6"/></svg></button></div><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>
+<nav class="tabs" aria-label="分頁"><div class="wrap" id="tabs"></div></nav>
+<main class="wrap" id="app"><p class="soft">載入中</p></main>
+<div class="pop" id="pop" role="status"></div>
+<div class="di" id="di" aria-hidden="true"></div>
+<div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="主持人的畫面" tabindex="-1" hidden></div>
+<div class="toast" id="toast" role="alert"></div>
+<noscript><p class="wrap">請開啟 JavaScript。</p></noscript>
+
+<script>
+  // ---------- 音效 ----------
+  // 全部即時合成，沒有音檔。瀏覽器要使用者點過畫面才准出聲，所以進場先讓人選要不要聲音。
+  // 這段獨立於下面的模組：Firebase 載不到時，進場畫面也還關得掉。
+  // 專心模式「打擊犯罪」那頁：三行字一個字一個字砸下來，畫面跟音效共用這組時間（秒）
+  window.GRAD = {lines: ['打擊犯罪', '薪水翻倍', '準時下班不受罪'], rows: [[0, 1], [2]], start: [.25, 1, 1.75], step: .14, end: 2.75};
+  window.Sfx = (function(){
+    let ctx = null, master = null, bus = null, dry = null, hall = null, noiseBuf = null, on = false;
+    // 音效都是真的錄音（Mixkit 免費音效剪好放在 game-sfx/），頁面一開就先載好。
+    // 還沒載到（或沒網路）的那一個，才用下面 synth 合成的頂著
+    const bufs = {};
+    try{
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, dir = window.CHAR_DIR.replace('game-chars', 'game-sfx');
+      if(OAC) ['opening', 'ding', 'fail', 'tap', 'roll', 'boom', 'bell', 'cheer', 'fanfare', 'ok', 'whoosh', 'jump', 'clap', 'sparkle', 'march'].forEach(n =>
+        fetch(dir + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new OAC(1, 1, 44100).decodeAudioData(b)).then(d => { bufs[n] = d; }).catch(() => {}));
+    }catch(e){}
+    try{ on = localStorage.getItem('game-sound') === '1'; }catch(e){}
+
+    function open(){
+      if(ctx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}   // iPhone 靜音鍵開著也能出聲
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor(), out = ctx.createGain();
+      comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.006; comp.release.value = 0.25;
+      out.gain.value = 0.58;   // 留一點空間，最大聲時才不會破音
+      master = ctx.createGain();
+      master.connect(comp); comp.connect(out); out.connect(ctx.destination);
+      // 音樂廳的殘響：低音不送進去才不會糊
+      hall = ctx.createBiquadFilter(); hall.type = 'highpass'; hall.frequency.value = 170;
+      const conv = ctx.createConvolver(), wet = ctx.createGain();
+      conv.buffer = room(1.2); wet.gain.value = 0.34;
+      hall.connect(conv); conv.connect(wet); wet.connect(master);
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      newBus();
+    }
+    // 殘響的尾巴：越後面越小聲、也越悶，像真的空間
+    function room(sec){
+      const rate = ctx.sampleRate, len = Math.floor(rate * sec), b = ctx.createBuffer(2, len, rate), pre = Math.floor(rate * 0.018);
+      for(let c = 0; c < 2; c++){
+        const d = b.getChannelData(c); let y = 0;
+        for(let i = pre; i < len; i++){ const k = i / len; y += (Math.random() * 2 - 1 - y) * (0.55 * Math.pow(1 - k, 2) + 0.04); d[i] = y * Math.pow(1 - k, 3.2); }
+      }
+      return b;
+    }
+    // bus 會送進殘響；dry 給本身就有空間感的錄音用。跳過時兩個一起收
+    function newBus(){ bus = ctx.createGain(); bus.connect(master); bus.connect(hall); dry = ctx.createGain(); dry.connect(master); }
+    async function unlock(){
+      try{ open(); if(ctx && ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); }catch(e){}
+    }
+    const now = at => ctx.currentTime + at + 0.02;   // 留一點緩衝，起音才不會被吃掉
+    function env(at, dur, vol, attack, pan){
+      const g = ctx.createGain(), t = now(at);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, attack + 0.02));
+      if(pan && ctx.createStereoPanner){ const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(bus); } else g.connect(bus);
+      return g;
+    }
+    // 樂器的聲音都是一組泛音疊起來的：[倍數, 音量, 長度]；glide 是敲下去那一瞬間音高往下沉的幅度
+    const TIGHT = 0.55;   // 餘音長短：越小越俐落
+    function strike(at, f, vol, partials, o){
+      o = o || {};
+      partials.forEach(([k, v, len]) => {
+        const dur = len * TIGHT;
+        const t = now(at), osc = ctx.createOscillator(), attack = o.attack || 0.003;
+        osc.frequency.setValueAtTime(f * k * (o.glide || 1), t);
+        if(o.glide) osc.frequency.exponentialRampToValueAtTime(f * k, t + 0.07);
+        osc.connect(env(at, dur, vol * v, attack, o.pan));
+        osc.start(t); osc.stop(t + dur + 0.05);
+      });
+    }
+    function air(at, dur, vol, kind, f, attack, pan){
+      const n = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), t = now(at);
+      n.buffer = noiseBuf; n.loop = true; flt.type = kind; flt.frequency.value = f; flt.Q.value = 0.5;
+      n.connect(flt); flt.connect(env(at, dur, vol, attack || 0.003, pan));
+      n.start(t, Math.random()); n.stop(t + dur + 0.05);
+    }
+    // 大鼓：軟槌、低、餘韻長；上面幾個泛音是給手機喇叭聽的
+    const gran = (at, vol, f) => { strike(at, f || 54, vol, [[1, 1, 1.5], [1.59, .5, .7], [2.3, .4, .42], [3.6, .22, .22]], {glide: 1.5, attack: .005}); air(at, .07, vol * .3, 'lowpass', 700); };
+    const tom = (at, vol, f, pan) => { strike(at, f, vol, [[1, 1, .75], [1.59, .35, .35], [2.14, .22, .25], [3.2, .1, .12]], {glide: 1.22, pan}); air(at, .035, vol * .22, 'lowpass', 1600); };
+    const marimba = (at, vol, f, pan) => strike(at, f, vol, [[1, 1, 1.1], [3.93, .28, .28], [9.6, .07, .07]], {pan});
+    const crotale = (at, vol, f, pan) => strike(at, f, vol, [[1, 1, 2.4], [1.003, .6, 2.2], [2.76, .35, 1.2], [5.4, .14, .5]], {pan});
+    const wood = (at, vol, f, pan) => strike(at, f, vol, [[1, 1, .13], [2.71, .4, .06]], {pan});
+    // 銅鑼：高的泛音晚一點才綻開
+    const gong = (at, vol) => { [[1, 1], [1.48, .7], [1.93, .6], [2.55, .5], [3.17, .42], [4.22, .32], [5.43, .22], [6.79, .15]].forEach(([k, v], i) => strike(at, 98 * k, vol * v, [[1, 1, 4.2 - i * .36], [1.006, .6, 3.8 - i * .36]], {attack: .006 + i * .012, pan: (i % 2 ? .3 : -.3)})); air(at, .7, vol * .28, 'bandpass', 5200, .04); };
+    // 軟槌滾奏：越來越密、越來越近
+    function swell(at, dur, vol){
+      for(let t = 0, i = 0; t < dur; t += .1 - .035 * t / dur, i++){ const k = .12 + .88 * Math.pow(t / dur, 1.8); gran(at + t, vol * k * (i % 2 ? .85 : 1), 62 + 10 * t / dur); }
+      air(at, dur + .12, vol * .22, 'bandpass', 6200, dur);
+    }
+    // 破音：把聲音推進去壓扁，低音才有「力」，手機喇叭也聽得到
+    let drive = null;
+    const shaper = () => { const w = ctx.createWaveShaper(); if(!drive){ drive = new Float32Array(1024); for(let i = 0; i < 1024; i++){ const x = i / 511.5 - 1; drive[i] = Math.tanh(3 * x); } } w.curve = drive; return w; };
+    // 戰鼓：一下去音高從很高掉到很低，咚
+    function boom(at, vol, f, pan){
+      const t = now(at), o = ctx.createOscillator(), sh = shaper();
+      o.frequency.setValueAtTime(f * 4, t); o.frequency.exponentialRampToValueAtTime(f * 1.4, t + .045); o.frequency.exponentialRampToValueAtTime(f, t + .35);
+      o.connect(sh); sh.connect(env(at, .62, vol, .002, pan)); o.start(t); o.stop(t + .7);
+      strike(at, f * 2.4, vol * .3, [[1, 1, .3]], {glide: 1.8, pan});
+      air(at, .025, vol * .45, 'bandpass', 1400, .001, pan);
+    }
+    // 拍擊：鼓皮被打裂那種脆響
+    const crack = (at, vol) => { air(at, .16, vol, 'bandpass', 1900); air(at, .05, vol * .8, 'highpass', 5000); };
+    // 轟：預告片那種低音銅管，鋸齒波疊起來，濾波器一下打開再慢慢關上
+    function braam(at, dur, vol, f){
+      const t = now(at), flt = ctx.createBiquadFilter(), sh = shaper(), g = env(at, dur, vol, .03);
+      flt.type = 'lowpass'; flt.Q.value = 3;
+      flt.frequency.setValueAtTime(160, t); flt.frequency.exponentialRampToValueAtTime(1500, t + .1); flt.frequency.exponentialRampToValueAtTime(260, t + dur);
+      flt.connect(sh); sh.connect(g);
+      [[1, -9], [1, 9], [1.5, 0], [2, 6], [.5, 0]].forEach(([k, d]) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * k; o.detune.value = d; o.connect(flt); o.start(t); o.stop(t + dur + .05); });
+    }
+    const SCALE = [0, 2, 4, 7, 9];
+    const note = n => 261.6 * Math.pow(2, (12 * Math.floor(n / 5) + SCALE[((n % 5) + 5) % 5]) / 12);
+    const arrivalAt = at => { arrival(at, true); [0, 2, 4, 5, 7, 9, 10].forEach((n, i) => marimba(at + .86 + i * .05, .3, note(n), -.4 + i * .13)); };
+    function arrival(at, big){   // 抵達：一記大鼓、銅鑼綻開、古鈸收尾，中間留白
+      gran(at, 1, 48); gran(at + .015, .5, 73); gong(at, big ? .3 : .22);
+      [0, 2, 4, 5].forEach((n, i) => marimba(at + .16 + i * .07, .45, note(n), -.3 + i * .2));
+      crotale(at + .44, .13, note(10), .25);
+      gran(at + .58, .8, 48);
+      if(big) crotale(at + .72, .1, note(12), -.25);
+    }
+
+    const synth = {
+      // 開幕：時間對著 .sc 的 --a（問句 .15、錯 2.8、蓋章 3.43、標題 4.4：洪 4.7、梁 5.55，正式開始 6.6 起每 .45、收尾 8.5）
+      intro(){
+        [.2, .45, 1, 1.22, 1.62, 1.8].forEach((t, i) => boom(t, .55 + i * .06, 46, i % 2 ? .15 : -.15));   // 心跳，越來越急
+        braam(1.1, 1.1, .32, 55);
+        for(let t = 2.0, i = 0; t < 2.72; t += .11 - .05 * (t - 2) / .72, i++) boom(t, .45 + .5 * (t - 2) / .72, 50 + i, i % 2 ? .25 : -.25);
+        boom(2.8, 1, 40); boom(2.81, .6, 60); braam(2.8, 1.3, .5, 41); crack(2.8, .3);
+        boom(3.43, 1, 38); boom(3.45, .8, 32); braam(3.43, 1.1, .5, 36); crack(3.43, .55); gong(3.43, .22);
+        boom(4.4, .8, 44);
+        [0, 1, 2, 3].forEach(i => boom(4.7 + i * .1, i ? .6 : 1, i ? 54 + i * 3 : 40, -.3 + i * .2));
+        braam(4.7, .8, .42, 46); crack(4.7, .3);
+        [0, 1, 2, 3].forEach(i => boom(5.25 + i * .1, i === 3 ? 1 : .6, i === 3 ? 38 : 56 + i * 3, .3 - i * .2));
+        braam(5.55, 1, .5, 41); crack(5.55, .4); gong(5.55, .2);
+        [0, 1, 2].forEach(i => { boom(5.75 + i * .08, .5, 58 + i * 4); crack(5.75 + i * .08, .12); });
+        [0, 1, 2, 3].forEach(i => { const t = 6.6 + i * .45; boom(t, .9, 42 + i * 5, i % 2 ? .3 : -.3); boom(t + .13, .7, 42 + i * 5, i % 2 ? -.3 : .3); crack(t, .2 + i * .08); });
+        braam(7.95, 1, .5, 49); gong(7.95, .25);
+        for(let i = 0; i < 7; i++) boom(8.65 + i * .12, .55 + i * .05, 48 + i * 3, -.45 + i * .15);
+        for(let t = 9.0; t < 9.45; t += .05) boom(t, .35 + (t - 9) * .9, 56);
+        boom(9.5, 1, 36); boom(9.51, .7, 54); braam(9.5, 1.6, .55, 41); crack(9.5, .5); gong(9.5, .3);
+      },
+      plus(n){ n = Math.min(n || 0, 5); tom(0, .7, 96); marimba(.07, .5, note(n + 2), -.2); marimba(.15, .55, note(n + 4), .2); crotale(.15, .07, note(n + 9)); },
+      enter(i){ const k = [0, 1, 2, 3, 4, 3, 2, 1][i % 8]; tom(0, .6, 90); marimba(.02, .5, note(k + 2)); crotale(.02, .06, note(k + 7)); },
+      minus(){ gran(0, .75, 52); [3, 1, -1].forEach((n, i) => marimba(.08 + i * .12, .5 - i * .06, note(n) / 2 * (n < 0 ? .94 : 1), .2 - i * .2)); tom(.46, .6, 74); },
+      step(i, down){ i = Math.min(i, 12); tom(0, .45, down ? 120 - Math.min(i, 5) * 8 : 100 + i * 6); marimba(.01, .5, note(down ? 5 - i : i), i % 2 ? .25 : -.25); },
+      top(wait){ swell(0, wait, .55); arrival(wait, true); },
+      quote(){ gran(0, .9, 46); gong(0, .13); [.7, .86].forEach((t, i) => gran(t, .5 - i * .15, 50)); },
+      suspense(dur){ swell(0, dur - .12, .5); [.4, 1, 1.6].forEach((t, i) => { wood(t, .5, 520 + i * 90, -.3 + i * .3); crotale(t, .05, note(5 + i * 2), -.3 + i * .3); }); },
+      reveal(){ arrival(0, true); [0, 2, 4, 5, 7, 9, 10].forEach((n, i) => marimba(.86 + i * .05, .3, note(n), -.4 + i * .13)); crotale(1.22, .12, note(14)); },
+      open(){ for(let i = 0; i < 9; i++) marimba(i * .05, .26 + i * .015, note(i), -.5 + i * .12); gran(.48, .85, 50); gong(.48, .15); crotale(.5, .1, note(10)); },
+      send(){ marimba(0, .4, note(4)); marimba(.08, .42, note(7)); crotale(.16, .1, note(10)); },
+      march(){}, marchEnd(){},   // 沒網路就不墊音樂
+      grad(){ const G = window.GRAD; G.lines.forEach((l, j) => { gran(G.start[j], .8, 50 + j * 4); [...l].forEach((_, k) => marimba(G.start[j] + k * G.step, .35, note(Math.min(k, 6) + j * 2))); }); arrivalAt(G.end); },
+      line(){ marimba(0, .4, note(7)); crotale(.02, .05, note(12)); },
+      title(){ arrival(0, true); },
+      count(){ wood(0, .6, 760); },
+      go(){ gran(0, 1, 46); crotale(0, .15, note(12)); },
+      tick(last){ wood(0, .55, last ? 1200 : 950); },
+      right(n){ n = Math.min(n || 0, 5); marimba(0, .5, note(n + 4)); crotale(.05, .08, note(n + 11)); },
+      pass(){ air(0, .25, .3, 'bandpass', 1200, .08); },
+      timeup(){ gran(0, 1, 44); gong(0, .25); },
+      land(){ gran(0, .8, 50); [0, 2, 4].forEach((n, i) => marimba(.05 + i * .06, .45, note(n + 4))); }
+    };
+    // 放一段錄音：at 秒後開始、vol 音量、rate 速度（也就是音高）、從樣本的 off 秒開始放
+    function smp(name, at, vol, rate, off){
+      const src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = bufs[name]; src.playbackRate.value = rate || 1; g.gain.value = vol;
+      src.connect(g); g.connect(dry); src.start(now(at), off || 0);
+      g.src = src;
+      return g;
+    }
+    // 真的錄音版。每個先講好要哪幾段錄音，缺一段就整個改用 synth
+    const ROLL_PEAK = 3;
+    let marchG = null;
+    const semi = n => Math.pow(2, n / 12);   // 升幾個半音的速度
+    const UP = [0, 2, 4, 7, 9, 12], TUNE = [-5, -3, 0, 2, 4, 2, 0, -3];   // 五聲音階：怎麼接都好聽
+    const real = {
+      // 音量分三級（以最大聲的瞬間算）：大場面約 -13.5、中等 -16～-17、小提示 -19 LUFS
+      intro: [['opening'], () => smp('opening', 0, .85)],
+      // 服務鈴，連續加分沿著五聲音階往上走，最多高一個八度就停，不會越來越刺耳
+      plus: [['ding', 'tap'], n => { const st = UP[Math.min(n || 0, UP.length - 1)]; smp('ding', 0, .75, semi(st)); smp('tap', 0, .8, semi(st / 3)); }],
+      // 角色進場，跟著動作走：咻一聲飛上來 → 名字亮晶晶 → 落地咚＋一個音（照 TUNE 上去再下來）
+      // → 台下拍手（人越多拍越大聲）→ 每跳一下「啵」一聲。單數號蹦三下、雙數號左右跳
+      enter: [['ding', 'boom', 'whoosh', 'jump', 'clap', 'sparkle'], i => {
+        // 有進行曲墊著時，音樂當主角：只留沒有音高的咻、落地咚、小小的掌聲，免得跟音樂不同調打架
+        if(bufs.march){ smp('whoosh', 0, .55, 1 + (i % 3 - 1) * .06); smp('boom', .32, .4); smp('clap', .45, .12 + .18 * Math.min(i, 11) / 11); return; }
+        smp('whoosh', 0, .7, 1 + (i % 3 - 1) * .06);
+        smp('sparkle', .12, .35, semi(TUNE[i % TUNE.length] / 2));
+        smp('boom', .32, .45); smp('ding', .32, .75, semi(TUNE[i % TUNE.length]));
+        smp('clap', .45, .25 + .45 * Math.min(i, 11) / 11);
+        (i % 2 ? [.57, 1.03, 1.46] : [.67, 1.47]).forEach((t, k) => smp('jump', t, .5, semi(k * 2 + (i % 4))));
+      }],
+      // 進場墊底的交響進行曲（Mixkit〈Welcome to The Games〉）：一路墊著當主角，全員到齊時放大，最後自己收掉
+            // 圖片沒載完時每個人會多等，所以放大、收尾不先排好，等畫面真的到全員到齊再呼叫 marchEnd
+      // 人多或圖片載得慢時進場會比 42 秒的配樂長，所以循環播，到全員到齊才收掉
+      march: [['march'], () => { marchG = smp('march', 0, .42); marchG.src.loop = true; }],
+      marchEnd: [['march'], () => {
+        const g = marchG, t = now(0); marchG = null;
+        if(!g) return;
+        g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(.42, t); g.gain.linearRampToValueAtTime(.55, t + .3);
+        g.gain.setValueAtTime(.55, t + 2.6); g.gain.linearRampToValueAtTime(0, t + 4.8);
+        try{ g.src.stop(t + 5); }catch(e){}
+      }],
+      minus: [['fail'], () => smp('fail', 0, .8)],
+      // 名次一格一格走：往上鼓越敲越高、往下越敲越低
+      step: [['tap'], (i, down) => smp('tap', 0, 1.25, down ? Math.max(.6, 1 - Math.min(i, 8) * .05) : 1 + Math.min(i, 12) * .06)],
+      // roll.mp3 在第 3 秒最大聲，對齊到要揭曉的那一刻
+      top: [['roll'], wait => smp('roll', 0, .8, 1, Math.max(0, ROLL_PEAK - wait))],
+      // 金句：亮晶晶＋叮叮叮往上，輕鬆不嚴肅
+      quote: [['sparkle', 'ding', 'jump'], () => { smp('sparkle', 0, .6); [0, 4, 7].forEach((n, k) => smp('ding', .05 + k * .09, .6, semi(n))); smp('jump', .35, .45, semi(5)); }],
+      suspense: [['roll'], dur => smp('roll', Math.max(0, dur - ROLL_PEAK), .8, 1, Math.max(0, ROLL_PEAK - dur))],
+      // 揭曉：輕輕一咚、叮叮叮叮往上、亮晶晶，接開心歡呼（派對喇叭、口哨都在裡面）
+      reveal: [['boom', 'ding', 'sparkle', 'cheer'], () => { smp('boom', 0, .45); [0, 4, 7, 12].forEach((n, k) => smp('ding', k * .07, .6, semi(n))); smp('sparkle', 0, .5); smp('cheer', .1, 1); }],
+      open: [['fanfare'], () => smp('fanfare', 0, .8)],
+      send: [['ok'], () => smp('ok', 0, .6)],
+      // 遊戲說明：一句一聲輕的「答」加小叮；遊戲名稱砸下來一記咚加號角
+      line: [['tap', 'ding'], () => { smp('tap', 0, .8); smp('ding', 0, .3, semi(7)); }],
+      title: [['boom', 'fanfare', 'sparkle'], () => { smp('boom', 0, .9); smp('fanfare', 0, .75); smp('sparkle', .05, .45); }],
+      // 比手畫腳：3、2、1 叮，開始咚；答對沿著五聲音階往上（最多高一個八度）、Pass 咻；最後十秒滴答，時間到咚加鐘
+      count: [['ding'], () => smp('ding', 0, .7, semi(-5))],
+      go: [['boom', 'ding', 'whoosh'], () => { smp('whoosh', 0, .5); smp('boom', 0, .9); smp('ding', 0, .7, semi(7)); }],
+      tick: [['tap'], last => smp('tap', 0, 1, last ? 1.4 : 1.15)],
+      right: [['ding', 'sparkle'], n => { smp('ding', 0, .75, semi(UP[Math.min(n || 0, UP.length - 1)])); smp('sparkle', 0, .3); }],
+      pass: [['whoosh'], () => smp('whoosh', 0, .55, .8)],
+      timeup: [['boom', 'bell'], () => { smp('boom', 0, 1); smp('bell', 0, .8); }],
+      // 拉霸停下來
+      land: [['boom', 'ding', 'sparkle'], () => { smp('boom', 0, .6); [0, 4, 7].forEach((n, k) => smp('ding', k * .06, .6, semi(n))); smp('sparkle', 0, .4); }],
+      // 打擊犯罪：每行一記鼓、每個字一聲鈴（最高一個八度），三行出完人跳出來、號角加歡呼
+      grad: [['boom', 'ding', 'fanfare', 'cheer'], () => { const G = window.GRAD; G.lines.forEach((l, j) => { smp('boom', G.start[j], .8, 1 + j * .06); [...l].forEach((_, k) => smp('ding', G.start[j] + k * G.step, .4, semi(Math.min(UP[Math.min(k, UP.length - 1)] + j * 2, 12)))); }); smp('boom', G.end, 1); smp('fanfare', G.end, .85); smp('cheer', G.end + .2, 1); }]
+    };
+    return {
+      get on(){ return on; },
+      async set(v){ on = v; try{ localStorage.setItem('game-sound', v ? '1' : '0'); }catch(e){} if(v) await unlock(); else this.stop(); },
+      unlock,
+      play(name, ...args){
+        if(!on || !ctx || ctx.state !== 'running') return;
+        try{ const r = real[name]; if(r && r[0].every(n => bufs[n])) r[1](...args); else synth[name](...args); }catch(e){ console.warn('sfx', e); }
+      },
+      // 演到一半被切掉時，聲音也收掉
+      stop(){ if(!ctx) return; if(marchG){ try{ marchG.src.stop(); }catch(e){} marchG = null; } const old = [bus, dry]; try{ old.forEach(g => g.gain.setTargetAtTime(0, ctx.currentTime, 0.03)); setTimeout(() => old.forEach(g => g.disconnect()), 300); newBus(); }catch(e){} }
+    };
+  })();
+
+  window.diNote = kind => '<img class="di-note" src="' + CHAR_DIR + 'di-' + kind + '.webp" alt="" onerror="this.remove()">';
+  // 8 秒還沒有資料就說連不上；寫在模組外面，Firebase 整個載不到時也會出現
+  window.slowView = () => { document.getElementById('app').innerHTML = diNote('aww') + '<h2>連不上</h2><p class="soft">請檢查網路再試。</p><div class="acts"><button class="btn go" onclick="location.reload()">重試</button></div>'; };
+  setTimeout(() => { if(!window.gameReady){ window.gameSlow = true; slowView(); } }, 8000);
+
+  (function(){
+    const intro = document.getElementById('intro'), btn = document.getElementById('sound');
+    const paint = () => { btn.setAttribute('aria-pressed', Sfx.on); btn.classList.toggle('off', !Sfx.on); };
+    const rest = [...document.querySelectorAll('.mast,.tabs,main')], done = () => { rest.forEach(e => { e.inert = false; }); intro.remove(); window.introDone = true; document.dispatchEvent(new Event('intro-done')); };
+    if(getComputedStyle(intro).display !== 'none') rest.forEach(e => { e.inert = true; });   // 進場時鍵盤不會跑到後面去
+    else window.introDone = true;   // 主持人、減少動態的人沒有開場，直接算看完了
+    const start = async sound => {
+      await Sfx.set(sound); paint();
+      intro.classList.add('go'); Sfx.play('intro');
+    };
+    document.getElementById('goSound').addEventListener('click', e => { e.stopPropagation(); start(true); });
+    document.getElementById('goMute').addEventListener('click', e => { e.stopPropagation(); start(false); });
+    intro.addEventListener('click', () => { if(intro.classList.contains('go')){ Sfx.stop(); done(); } });
+    intro.addEventListener('animationend', e => { if(e.animationName === 'intro-out') done(); });
+    btn.addEventListener('click', async () => { await Sfx.set(!Sfx.on); paint(); Sfx.play('send'); });
+    // 重新整理後略過進場的人，或手機鎖屏回來：下一次點畫面時把聲音接回來
+    document.addEventListener('click', () => { if(Sfx.on) Sfx.unlock(); }, true);
+    paint();
+  })();
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, onValue, push, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA5UdUTr2-7eJfLAW3IS6sna0SUfk99Gho",
+    authDomain: "party-room1477-test.firebaseapp.com",
+    databaseURL: "https://party-room1477-test-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "party-room1477-test",
+    storageBucket: "party-room1477-test.firebasestorage.app",
+    messagingSenderId: "973435477942",
+    appId: "1:973435477942:web:55603913f32b4718adeb17"
+  };
+
+  // 一次性聚會用。資料全部在 game/ 底下，跟姊妹們的 data/ 完全分開，這頁也不碰登入狀態：
+  //   players/<id> = {n:名字, o:順序, c:角色（沒選就沒有，畫面上用備用角色）}   log/<id> = {p:成員id, d:加減分}（總分＝加總，復原＝刪最後一筆）
+  //   gifts/<成員id> = 一句話            state = {order:{<編號>:成員id}, names:{<成員id>:true 已揭曉, _open:true 句子已公布}}
+  //   players/<id>/t = 'a'|'b' 分隊　teams = {a,b 隊名}　log 的 g = 同一次一起加的（k = 哪一隊）　focus／play = 投影與遊戲（見專心模式、遊戲投影）
+  // 管理密碼只在網頁裡比對，擋不住懂技術的人；用完把 game/ 的資料與規則刪掉。
+  const ADMIN_PASSWORD_HASH = "2a0affece715fcb62b31c2e8f37027b53a9ef886d104959493cc4a061c5ea30e"; // 同運動站的管理入口
+  const GIFT_MAX = 60, NAME_MAX = 10;
+
+  const db = getDatabase(initializeApp(firebaseConfig));
+  const $app = document.getElementById('app'), $tabs = document.getElementById('tabs'), $toast = document.getElementById('toast');
+  const store = {
+    get(s, k){ try{ return window[s].getItem(k); }catch(e){ return null; } },
+    set(s, k, v){ try{ v === null ? window[s].removeItem(k) : window[s].setItem(k, v); }catch(e){} }
+  };
+
+  let game = null, loadErr = false, online = false, everOnline = false;
+  let admin = store.get('sessionStorage', 'game-admin') === '1';
+  let tab = location.hash.slice(1) || 'score';
+  let me = store.get('localStorage', 'game-me');
+  let sending = '';       // 正在送出禮物的成員 id，資料庫確認之前不能說「已鎖定」
+  let picking = false, confirming = false, busy = false;
+  let askedAt = 0, asking = '';        // 等第二下確認的動作
+  let customFor = '', renaming = '', showLog = false, showLogin = false;
+  let drafts = {};        // 輸入到一半的內容，重畫時要留著
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const svg = d => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const ICON_LOCK = svg('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>');
+  const ICON_CHECK = svg('<polyline points="20 6 9 17 4 12"/>');
+  const signed = n => n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0';
+
+  let toastTimer;
+  function toast(t){ $toast.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ $toast.textContent = ''; }, 2600); }
+
+  // ---------- 角色 ----------
+  // <代號>.webp 是半身、<代號>-full.webp 是全身；弟的情緒圖是 di-*.webp，不給選
+  const CHARS = [['mei', '妹'], ['xiaoa', '小a'], ['tong', '彤'], ['laoda', '老大'], ['erduo', '耳朵'], ['geng', '耿'], ['cai', '菜'], ['jiugui', '酒鬼'], ['huang', '黃'], ['yuanzhang', '園長'], ['ziling', '紫綾'], ['nuxu', '女婿']];
+  const charOf = id => { const c = ((game.players || {})[id] || {}).c; return CHARS.some(x => x[0] === c) ? c : 'spare'; };
+  const pic = (c, cls, style) => '<span class="face' + (cls || '') + '"' + (style || '') + '><img src="' + CHAR_DIR + c + '.webp" alt="" draggable="false"></span>';
+  const face = id => pic(charOf(id));
+  // 計分榜一直整塊重畫，動畫用「已經演了多久」接回去，才不會每次重頭來
+  let mood = null;
+  const setMood = (id, kind) => { mood = {id, kind, t: performance.now()}; };
+  const boardFace = id => mood && mood.id === id ? pic(charOf(id), ' m-' + mood.kind, ' style="--t:-' + Math.round(performance.now() - mood.t) + 'ms"') : face(id);
+  // 舞台畫面。o：id 或 img（不是成員的圖）、mood、name、d、lead、quote、crowd（底下那排人的 id）
+  function stageHtml(o){
+    const crowd = o.crowd || [];
+    return '<div class="st-rays" aria-hidden="true"></div>' + BARS + SKIP + (o.quote ? '<p class="pop-quote' + (o.quote.length > 16 ? ' long' : '') + '">' + esc(o.quote) + '</p>' : '')
+      + '<div class="st-char m-' + o.mood + '" aria-hidden="true">' + bigImg(o.img || charOf(o.id)) + '</div>'
+      + '<div class="st-text">' + (o.lead ? '<p class="pop-lead">' + o.lead + '</p>' : '')
+      + (o.name ? '<div class="pop-name pop-who' + (o.name === '？' ? ' st-q' : '') + (/[A-Za-z]{3}/.test(o.name) ? ' one' : '') + '" style="--len:' + o.name.length + ';--fit:' + fit(o.name) + '">' + esc(o.name) + '</div>' : '')
+      + (o.d ? '<div class="pop-d" style="--dlen:' + signed(o.d).length + '">' + signed(o.d).replace('−', '-') + '</div>' : '') + '</div>'
+      + '<div class="st-crowd" aria-hidden="true" style="--n:' + crowd.length + '">' + crowd.map((id, i) => pic(charOf(id), '', ' style="--i:' + i + '"')).join('') + '</div>' + BARS;
+  }
+  // 一行大約幾個全形字寬
+  const fit = t => [...t].reduce((w, c) => w + (/[MWmw]/.test(c) ? .98 : /[A-Z]/.test(c) ? .74 : /[ -~]/.test(c) ? .62 : 1), 0).toFixed(2);
+  const SKIP = '<span class="st-skip" aria-hidden="true">點一下跳過</span>';
+  let shownAt = 0;   // 舞台剛出現的半秒內不算跳過，免得連點兩下就把它點掉
+  const others = id => players().map(p => p.id).filter(x => x !== id);
+  const moodOf = d => d < 0 ? 'sad' : d >= 5 ? 'party' : 'hop';
+  // 弟探頭：ms 之後自己縮回去
+  const $di = document.getElementById('di');
+  let diTimer;
+  function peek(kind, ms){ clearTimeout(diTimer); $di.innerHTML = '<img src="' + CHAR_DIR + 'di-' + kind + '.webp" alt="">'; void $di.offsetWidth; $di.className = 'di on'; diTimer = setTimeout(unpeek, ms); }
+  function unpeek(){ clearTimeout(diTimer); $di.className = 'di'; }
+  // 全身圖先抓好，一次兩張、照出場順序；還沒到的先用半身頂著，到了自動換上
+  const big = {}, line = [];
+  let loading = 0;
+  function preload(){
+    players().map(p => charOf(p.id)).concat('di-hi', 'di-hmm', 'geng-grad').map(n => n + '-full').concat('di-yay', 'di-aww').forEach(n => { if(!big[n]){ big[n] = new Image(); line.push(n); } });
+    pump();
+  }
+  function pump(){
+    while(loading < 2 && line.length){
+      const n = line.shift(), im = big[n];
+      loading++;
+      im.onload = () => { loading--; im.ok = true; document.querySelectorAll('img[data-big="' + n + '"]').forEach(el => { el.src = im.src; }); pump(); };
+      im.onerror = () => { loading--; delete big[n]; pump(); };   // 下次資料更新時再試
+      im.src = CHAR_DIR + n + '.webp';
+    }
+  }
+  const has = n => !!(big[n] && big[n].ok);
+  const bigImg = c => '<img data-big="' + c + '-full" src="' + CHAR_DIR + c + (has(c + '-full') ? '-full' : '') + '.webp" alt="">';
+  async function ready(n, ms){ for(const end = Date.now() + ms; big[n] && !has(n) && Date.now() < end;) await sleep(80); }
+
+  // ---------- 資料 ----------
+  const players = () => Object.entries(game.players || {}).map(([id, p]) => ({id, n:p.n, o:p.o, c:p.c, t:p.t === 'a' || p.t === 'b' ? p.t : ''})).sort((a, b) => a.o - b.o || (a.id < b.id ? -1 : 1));
+  const logs = () => Object.entries(game.log || {}).filter(([, l]) => (game.players || {})[l.p]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([id, l]) => ({id, p:l.p, d:l.d, g:l.g || '', k:l.k || ''}));
+  const TEAMS = ['a', 'b'];
+  const teamName = k => String((game.teams || {})[k] || '').trim() || (k === 'a' ? 'A隊' : 'B隊');
+  const teamOf = id => { const t = ((game.players || {})[id] || {}).t; return t === 'a' || t === 'b' ? t : ''; };
+  const members = k => players().filter(p => p.t === k);
+  const hasTeams = () => players().some(p => p.t);
+  const gifts = () => game.gifts || {};
+  const orderLog = () => Object.entries((game.state || {}).order || {}).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const opened = () => !!((game.state || {}).names || {})._open;
+  // 編號每次有人送出就重新打亂；萬一順序那筆沒存到，排在最後面也還是看得到
+  const giftIds = () => [...new Set(orderLog().map(x => x[1]).concat(Object.keys(gifts())))].filter(id => gifts()[id] !== undefined && nameOf(id));
+  // 清掉某人的禮物：內容、順序、揭曉狀態一起清
+  const giftGone = id => Object.fromEntries([['gifts/' + id, null], ['state/names/' + id, null]].concat(orderLog().filter(x => x[1] === id).map(x => ['state/order/' + x[0], null])));
+  const nameOf = id => ((game.players || {})[id] || {}).n || '';
+  function ranked(){
+    const sum = {};
+    logs().forEach(l => { sum[l.p] = (sum[l.p] || 0) + l.d; });
+    const list = players().map(p => ({...p, s: sum[p.id] || 0}));
+    list.forEach(p => { p.rank = 1 + list.filter(q => q.s > p.s).length; });
+    return list;
+  }
+
+  // 所有寫入都走這裡：離線不寫、失敗要說
+  async function save(job, okText){
+    if(!online){ toast('沒有網路，還沒存'); return false; }
+    // 斷線時 Firebase 的寫入不會結束，等太久就先放行；它會在連上後自己補送
+    let late = false;
+    const work = job();
+    work.catch(() => { if(late) toast('剛才有一筆沒存成功'); });
+    try{
+      await Promise.race([work, new Promise(done => setTimeout(() => { late = true; done(); }, 4000))]);
+      if(late) toast('網路慢，連上後會補存'); else if(okText) toast(okText);
+      return true;
+    }
+    catch(e){ console.error('save error', e); toast('沒存成功，再試一次'); return false; }
+  }
+  const write = (paths, okText) => save(() => update(ref(db, 'game'), paths), okText);
+  const newId = path => push(ref(db, 'game/' + path)).key;
+
+  // ---------- 畫面 ----------
+  // 手指按著時不重畫；打字中只留住那一塊（注音選字會被打斷），其他照樣更新，離開後再補畫
+  let pressed = false, dirty = false;
+  const typing = () => { const a = document.activeElement; return a && $app.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName); };
+  function refresh(){ if(pressed){ dirty = true; return; } render(typing()); }
+  const flush = () => setTimeout(() => { if(dirty) refresh(); }, 60);
+  addEventListener('pointerdown', () => { pressed = true; });
+  ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, () => { pressed = false; flush(); }));
+  $app.addEventListener('focusout', flush);
+  document.addEventListener('touchstart', function(){}, {passive:true});
+
+  // 重畫會換掉整塊內容，把鍵盤焦點放回同一顆按鈕
+  const keyOf = el => el.id || ['act', 'id', 'd', 'key'].map(k => el.dataset[k] || '').join('|');
+  function render(keep){
+    document.body.classList.toggle('casting', admin && !!fcData());
+    const a = document.activeElement, key = a && a.tagName === 'BUTTON' && ($app.contains(a) || $tabs.contains(a)) ? keyOf(a) : '';
+    draw(keep === true);
+    if(key){ const el = [...document.querySelectorAll('#tabs button,#app button')].find(b => keyOf(b) === key); if(el) el.focus({preventScroll: true}); }
+  }
+  function draw(keep){
+    dirty = false;
+    if((tab === 'setup' || tab === 'play') && !admin) tab = 'score';
+    if(!['score', 'gift', 'setup', 'play'].includes(tab)) tab = 'score';
+    const tabs = [['score', '計分榜'], ['gift', '禮物']].concat(admin ? [['setup', '設定'], ['play', '遊戲']] : []);
+    $tabs.innerHTML = tabs.map(([k, t]) => '<button class="tab" id="t-' + k + '" data-tab="' + k + '"' + (k === tab ? ' aria-current="page"' : '') + '>' + t + '</button>').join('');
+
+    if(loadErr){ $app.innerHTML = diNote('aww') + '<h2>連不上</h2><p class="soft">請稍後再試。</p><div class="acts"><button class="btn go" data-act="reload">重試</button></div>'; return; }
+    if(!game){ if(window.gameSlow) slowView(); else $app.innerHTML = '<p class="soft">載入中</p>'; return; }
+
+    const parts = [everOnline && !online ? '<p class="offline">沒有網路，畫面可能不是最新的</p>' : '']
+      .concat(tab === 'score' ? [scoreView(), '', ''] : tab === 'gift' ? giftView() : tab === 'play' ? [focusPanel(), '', ''] : [setupView(), '', ''], '<div class="foot">' + adminView() + '</div>');
+    const old = keep ? $app.querySelectorAll(':scope > .part') : [];
+    if(old.length === parts.length){
+      const a = document.activeElement, y = a.getBoundingClientRect().top;
+      old.forEach((el, i) => { if(el.contains(a)) dirty = true; else { el.innerHTML = parts[i]; el.querySelectorAll('[data-draft]').forEach(x => { if(drafts[x.dataset.draft] !== undefined) x.value = drafts[x.dataset.draft]; }); } });
+      scrollBy(0, a.getBoundingClientRect().top - y);   // 上面多出東西時，輸入框留在原位
+      return;
+    }
+    $app.innerHTML = parts.map(h => '<div class="part">' + h + '</div>').join('');
+    $app.querySelectorAll('[data-draft]').forEach(el => { if(drafts[el.dataset.draft] !== undefined) el.value = drafts[el.dataset.draft]; });
+    countLeft();
+  }
+
+  const emptyView = () => diNote('hmm') + '<h2>還沒有人上場</h2><p class="soft">' + (admin ? '先到設定加朋友。' : '等主持人開場。') + '</p>'
+    + (admin ? '<div class="acts"><button class="btn go" data-tab="setup">加朋友</button></div>' : '');
+
+  function scoreView(){
+    const list = ranked();
+    if(!list.length) return emptyView();
+    return '<section><div class="head"><h2>計分榜</h2><button class="link" data-act="parade">角色進場</button></div>' + legend() + (admin ? teamPad() : '') + '<ol class="board' + (admin ? '' : ' view') + '" id="board" style="--n:' + list.length + '">' + boardRows() + '</ol>' + (admin ? logView() : '') + '</section>';
+  }
+  // 主持人的列不跟著名次跳動，連按加分才不會按到別人；朋友看到的是 stage（動畫演到哪裡）
+  function boardRows(){
+    const all = ranked(), byId = Object.fromEntries(all.map(p => [p.id, p]));
+    let list = all;
+    if(!admin){
+      const ids = stage.order.filter(id => byId[id]);
+      list = ids.concat(all.map(p => p.id).filter(id => !ids.includes(id))).map(id => ({...byId[id], s: id in stage.s ? stage.s[id] : byId[id].s}));
+      const at = list.findIndex(p => p.id === mover);
+      // 走到一半時，還沒被超過的人名次先不變
+      list.forEach((p, i) => {
+        p.rank = p.id === mover ? i + 1 : 1 + list.filter(q => q.id !== mover && q.s > p.s).length + (at >= 0 && at < i && list[at].s > p.s ? 1 : 0);
+      });
+    }
+    return list.map(p => '<li class="row' + (teamOf(p.id) ? ' tm-' + teamOf(p.id) : '') + (p.id === mover ? ' climb' : p.rank === 1 && p.s > 0 ? (teamOf(p.id) ? ' crown' : ' lead') : '') + '" data-row="' + esc(p.id) + '"><div class="line"><span class="rank">' + p.rank + '</span>' + boardFace(p.id) + '<span class="name">' + esc(p.n) + '</span>'
+      + '<span class="score">' + p.s + '</span></div>' + (admin ? padView(p) : '') + '</li>').join('');
+  }
+
+  // ---------- 加分的演出 ----------
+  // 分數一變：先跳出名字與加減分，再讓那一列一格一格走到新的名次
+  let stage = {order: [], s: {}}, known = null, mover = '', queue = [], now = null, playing = false, runId = 0;
+  let fcHold = false, knownLogs = null;   // fcHold：投影先藏起來，讓計分榜演加減分
+  const $pop = document.getElementById('pop');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const sleep = ms => new Promise(done => setTimeout(done, ms));
+  const place = (a, b) => b.s - a.s || a.o - b.o;
+  function settle(){
+    const list = ranked().sort(place);
+    stage = {order: list.map(p => p.id), s: Object.fromEntries(list.map(p => [p.id, p.s]))};
+  }
+  function stopShow(){ if(playing || revealing || parading) Sfx.stop(); runId++; queue = []; now = null; mover = ''; playing = false; parading = false; revealQ = []; revealing = false; freshId = ''; mood = null; unpeek(); hidePop(); if(game) settle(); if(fcHold) setTimeout(releaseFocus); }
+  function paintBoard(){ const el = document.getElementById('board'); if(el && !admin) el.innerHTML = boardRows(); }
+
+  function track(){
+    const next = Object.fromEntries(ranked().map(p => [p.id, p.s]));
+    const diff = known ? Object.keys(next).filter(id => id in known && known[id] !== next[id]).map(id => ({id, d: next[id] - known[id], hits: 0})) : [];
+    known = next;
+    const ids = Object.keys(game.log || {}), fresh = knownLogs ? ids.filter(i => !knownLogs.has(i)).map(i => game.log[i]) : [];
+    knownLogs = new Set(ids);
+    // 隊伍加分、一起加分：同一次寫進去的幾筆（同一個 g）一起慶祝
+    const g0 = fresh[0] || {}, grp = diff.length > 1 && g0.g && fresh.length === diff.length && fresh.every(x => x.g === g0.g && x.d === g0.d) && diff.every(e => fresh.some(x => x.p === e.id))
+      ? {group: true, ids: diff.map(e => e.id), d: g0.d, k: g0.k || ''} : null;
+    // 大家在看主持人的畫面：有人加減分就先跳回計分榜演完，再回到原本的畫面（主持人自己不跳）
+    if(focusOn()){
+      if(admin || document.hidden || !(grp || diff.length === 1)){ settle(); return; }
+      holdFocus();
+    }
+    // 歸零、斷線重連會一次變很多人，直接換成新的就好
+    if(tab !== 'score'){ settle(); return; }
+    if(document.hidden) return stopShow();
+    if(grp){ queue.push(grp); if(!playing && !parading) play(); return; }
+    if(diff.length > 1) return stopShow();
+    if(!diff.length){ if(!playing && !queue.length) settle(); return; }
+    const e = diff[0], same = now && now.id === e.id ? now : queue.find(q => q.id === e.id);
+    if(same){ same.d += e.d; if(same === now){ now.until = Math.max(now.until, Date.now() + 2000); setMood(now.id, moodOf(now.d)); showPop(now, true); now.hits++; cue(now); bumpStage(e); } }
+    else queue.push(e);
+    if(!playing && !parading) play();
+  }
+  const cue = e => e.d < 0 ? Sfx.play('minus') : Sfx.play('plus', e.hits);
+  function bumpStage(e){ if(e.id in stage.s) stage.s[e.id] += e.d; paintBoard(); }
+  function hidePop(){ $pop.style.removeProperty('--c'); $pop.className = 'pop'; $pop.innerHTML = ''; }
+  function showPop(e, again){
+    const n = nameOf(e.id);
+    if(!again) shownAt = Date.now();
+    $pop.innerHTML = admin
+      ? '<div class="pop-in"><div class="pop-name">' + esc(n) + '</div><div class="pop-d">' + signed(e.d).replace('−', '-') + '</div></div>'
+      : stageHtml({id: e.id, mood: moodOf(e.d), name: n, d: e.d, crowd: others(e.id)});
+    $pop.className = 'pop on' + (e.d < 0 ? ' minus' : '') + (admin ? ' slim' : ' stage') + (again ? ' hit' : '');
+    if(!admin && e.d <= -5) peek('aww', 2600);
+  }
+  const BARS = '<div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
+
+  // 揭曉分三段：句子 → 「二號禮物來自 . . .」 → 名字砸出來；演完之前清單上先不寫名字
+  const cn = n => { const d = '零一二三四五六七八九', t = Math.floor(n / 10), o = n % 10; return n < 10 ? d[n] : (t > 1 ? d[t] : '') + '十' + (o ? d[o] : ''); };
+  let wasOpen = null, knownNames = null, revealQ = [], revealing = false, freshId = '';
+  const isNamed = id => !!((game.state || {}).names || {})[id];
+  function trackNames(){
+    const next = giftIds().filter(isNamed), o = opened(), f = fcData(), cast = focusOn();
+    if(wasOpen === false && o && !document.hidden && (cast ? f.p === 'gift' && !fcHold : tab === 'gift')) Sfx.play('open');
+    wasOpen = o;
+    // 投影中：主持人自己不跳，大家先切到禮物分頁演揭曉，演完再回投影
+    if(knownNames && opened() && !document.hidden && (cast ? !admin : tab === 'gift')){
+      revealQ.push(...next.filter(id => !knownNames.includes(id) && !revealQ.includes(id)));
+      if(revealQ.length && !revealing){ if(cast) holdFocus('gift'); playReveal(); }
+    }
+    knownNames = next;
+  }
+  async function playReveal(){
+    const run = ++runId;
+    revealing = true;
+    while(revealQ.length){
+      const id = revealQ[0], n = nameOf(id);
+      const text = gifts()[id] || '';
+      shownAt = Date.now();
+      const paint = step => {
+        // 名字出來之前由弟主持：先介紹、再疑惑；底下那排人都是嫌疑犯
+        const lead = cn(giftIds().indexOf(id) + 1) + '號禮物來自<span class="dots' + (step === 2 ? ' run' : '') + '"><i>.</i><i>.</i><i>.</i></span>';
+        $pop.innerHTML = stageHtml(step < 3
+          ? {img: step === 1 ? 'di-hi' : 'di-hmm', mood: 'sway', quote: text, lead: step === 2 ? lead : '', name: step === 2 ? '？' : '', crowd: others('')}
+          : {id, mood: 'party', quote: text, lead, name: n, crowd: others(id)});
+        $pop.className = 'pop stage on' + (step < 3 ? ' minus' : '') + (step === 2 ? ' hit' : '');
+        if(step === 3) setTimeout(() => { if(run === runId && revealing) peek('yay', 4200); }, 700);
+      };
+      // 句子長的多留一點時間看
+      for(const [step, ms] of [[1, 1600 + text.length * 50], [2, 2600], [3, 5600]]){
+        if(!isNamed(id)) break;
+        paint(step); Sfx.play(['', 'quote', 'suspense', 'reveal'][step], ms / 1000); await sleep(ms); if(run !== runId) return;
+      }
+      revealQ.shift(); freshId = id;
+      hidePop(); unpeek(); refresh();
+      await sleep(400); if(run !== runId) return;
+      freshId = '';
+    }
+    revealing = false;
+    releaseFocus();
+  }
+
+  async function play(){
+    const run = ++runId;
+    playing = true;
+    while(queue.length){
+      now = queue.shift();
+      const e = now;
+      if(e.group){ now = null; await groupShow(e, run); if(run !== runId) return; continue; }
+      e.until = Date.now() + (queue.length ? 2200 : 3400);   // 後面還有人在等就停短一點
+      mover = admin ? '' : e.id;
+      setMood(e.id, moodOf(e.d)); showPop(e); cue(e); bumpStage(e);
+      while(Date.now() < e.until){ await sleep(60); if(run !== runId) return; }
+      now = null; hidePop();
+      if(!admin){ const top = await climb(e.id, run); if(run !== runId) return;
+        if(top){ await champion(e.id); if(run !== runId) return; } }
+      mover = '';
+    }
+    playing = false;
+    settle(); paintBoard();
+    if(!revealing) releaseFocus();
+  }
+  async function climb(id, run){
+    const info = Object.fromEntries(players().map(p => [p.id, {o: p.o, s: stage.s[p.id] || 0}]));
+    stage.order = stage.order.filter(x => info[x]);
+    const goal = [...stage.order].sort((a, b) => place(info[a], info[b])).indexOf(id);
+    let at = stage.order.indexOf(id);
+    if(at < 0 || goal === at) return false;
+    const quick = Math.max(260, Math.min(520, 3000 / Math.abs(goal - at)));
+    await sleep(150);
+    const down = goal > at;
+    for(let foot = 1, n = 0; at !== goal; foot = -foot, n++){
+      if(run !== runId) return;
+      const to = at + (goal < at ? -1 : 1), ms = to === 0 && goal === 0 ? 900 : quick, other = stage.order[to];
+      const row = x => $app.querySelector('[data-row="' + CSS.escape(x) + '"]');
+      const top = x => { const el = row(x); return el ? el.offsetTop : 0; };
+      const before = {[id]: top(id), [other]: top(other)};
+      stage.order[at] = other; stage.order[to] = id; at = to;
+      setMood(id, ms === 900 ? 'top' : down ? 'slide' : 'hop');
+      if(ms === 900) Sfx.play('top', .72); else Sfx.play('step', n, down);
+      paintBoard();
+      const a = row(id), b = row(other);
+      if(a && b && !calm.matches){
+        a.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+        const y = before[id] - a.offsetTop;
+        // 左右搖一下，像踩著階梯走
+        a.animate([
+          {transform: 'translateY(' + y + 'px)'},
+          {transform: 'translateY(' + y * .45 + 'px) rotate(' + foot * 2.5 + 'deg) scale(1.05)', offset: .5},
+          {transform: 'none'}
+        ], {duration: ms * .8, easing: 'ease-in-out'});
+        b.animate([{transform: 'translateY(' + (before[other] - b.offsetTop) + 'px)'}, {transform: 'none'}], {duration: ms * .8, easing: 'ease-in-out'});
+      }
+      await sleep(ms);
+    }
+    await sleep(200);
+    return goal === 0;
+  }
+  // 衝上第一名：自己的大畫面，弟出來一起開心
+  async function champion(id){
+    shownAt = Date.now();
+    $pop.innerHTML = stageHtml({id, mood: 'top', lead: '現在第一名', name: nameOf(id), crowd: others(id)});
+    $pop.className = 'pop stage on'; $pop.style.setProperty('--c', 'var(--color-accent-2)');
+    peek('yay', 2700); Sfx.play('reveal');
+    const run = runId;
+    await sleep(3000);
+    if(run === runId) hidePop();
+  }
+
+  // 整隊（或好幾個人）一起加分：大家一起上台，一起跳（扣分就一起難過）
+  async function groupShow(e, run){
+    const list = players().filter(p => e.ids.includes(p.id)), many = list.length > 1;
+    const who = e.k ? teamName(e.k) : list.length <= 3 ? list.map(p => p.n).join('、') : list.length + ' 人';
+    shownAt = Date.now();
+    if(admin){
+      $pop.innerHTML = '<div class="pop-in"><div class="pop-name">' + esc(who) + '</div><div class="pop-d">' + signed(e.d).replace('−', '-') + '</div></div>';
+      $pop.className = 'pop on slim' + (e.d < 0 ? ' minus' : '');
+    } else {
+      $pop.innerHTML = '<div class="st-rays" aria-hidden="true"></div>' + BARS + '<h2>' + esc(who) + (many ? ' 每人' : '') + '</h2><div class="pop-d">' + signed(e.d).replace('−', '-') + '</div>' + famHtml(list) + SKIP + BARS;
+      $pop.className = 'pop stage family group on' + (e.d < 0 ? ' minus' : '');
+      if(e.k && e.d > 0) $pop.style.setProperty('--c', 'var(--color-' + (e.k === 'a' ? 'crt-r' : 'crt-b') + ')');
+      peek(e.d < 0 ? 'aww' : 'yay', 3200);
+    }
+    list.forEach(p => { if(p.id in stage.s) stage.s[p.id] += e.d; });
+    Sfx.play(e.d < 0 ? 'minus' : 'reveal');
+    await sleep(3800); if(run !== runId) return;
+    hidePop(); unpeek();
+    const info = Object.fromEntries(players().map(p => [p.id, {o: p.o, s: stage.s[p.id] || 0}]));
+    stage.order = stage.order.filter(x => info[x]).sort((a, b) => place(info[a], info[b]));
+    paintBoard();
+    await sleep(300);
+  }
+
+  // ---------- 角色進場 ----------
+  // 開場播完、第一次看到計分榜時自動演一次；之後按「角色進場」可以重看
+  let parading = false, paraded = false;
+  function autoParade(){ if(!paraded && window.introDone && game && tab === 'score' && !admin && !calm.matches && !typing() && players().length && !focusOn()){ paraded = true; parade(); } }
+  async function parade(){
+    stopShow();
+    const run = runId, list = players(), colors = ['accent', 'accent-2', 'crt-c', 'crt-g'];
+    parading = true; shownAt = Date.now();
+    preload();   // 之前沒載成功的再抓一次
+    Sfx.play('march');
+    for(let i = 0; i < list.length; i++){
+      if(i) await ready(charOf(list[i].id) + '-full', 1500); if(run !== runId) return;
+      $pop.innerHTML = stageHtml({id: list[i].id, mood: i % 2 ? 'party' : 'hop', lead: cn(i + 1) + '號選手', name: list[i].n, crowd: list.slice(0, i).map(p => p.id)});
+      $pop.style.setProperty('--c', 'var(--color-' + colors[i % 4] + ')');
+      $pop.className = 'pop'; void $pop.offsetWidth; $pop.className = 'pop stage parade on';
+      Sfx.play('enter', i);
+      await sleep(2300); if(run !== runId) return;
+    }
+    $pop.innerHTML = '<div class="st-rays" aria-hidden="true"></div>' + BARS + '<h2>全員到齊！</h2>' + famHtml(list) + SKIP + BARS;
+    $pop.style.setProperty('--c', 'var(--color-accent)');
+    $pop.className = 'pop stage parade family on';
+    Sfx.play('reveal'); Sfx.play('marchEnd');
+    await sleep(4800); if(run !== runId) return;
+    endParade();
+  }
+  // 全員合照：像拍團體照，幾排前後交錯、前排擋住後排的腳；只放角色，不寫名字。
+  // 每排人數平均（多出來的給後排），不會有一兩個人孤零零站一排；人數一樣的相鄰兩排左右錯開半個人
+  function famHtml(list){
+    const rows = Math.ceil(list.length / (innerWidth > innerHeight ? 7 : 4)), base = Math.floor(list.length / rows), extra = list.length % rows;
+    const cnt = Array.from({length: rows}, (_, r) => base + (r < extra ? 1 : 0));
+    let at = 0, html = '';
+    cnt.forEach((c, r) => {
+      const twin = cnt[r - 1] === c || cnt[r + 1] === c, x = rows > 1 && twin ? (r % 2 ? .25 : -.25) : 0;
+      html += '<div class="fr" style="--x:' + x + '">' + list.slice(at, at + c).map((p, j) => '<span style="--i:' + (at + j) + '">' + bigImg(charOf(p.id)) + '</span>').join('') + '</div>';
+      at += c;
+    });
+    return '<div class="fam" style="--per:' + Math.max(...cnt) + ';--rows:' + rows + '">' + html + '</div>';
+  }
+  function endParade(){ if(!parading) return; const wait = queue; stopShow(); refresh(); queue = wait; if(queue.length && !admin) play(); }
+  // 跳過只影響自己這台
+  function skipShow(){
+    if(!$pop.classList.contains('stage') || Date.now() - shownAt < 500) return;
+    if(parading) endParade(); else { stopShow(); refresh(); }
+  }
+  $pop.addEventListener('click', skipShow);
+  addEventListener('keydown', e => { if(e.key === 'Escape') skipShow(); });
+  document.addEventListener('intro-done', autoParade);
+
+  function padView(p){
+    const b = d => '<button class="btn" data-act="add" data-id="' + esc(p.id) + '" data-d="' + d + '" aria-label="' + esc(p.n) + ' ' + signed(d) + '">' + signed(d) + '</button>';
+    return '<div class="pad">' + b(-50) + b(50) + b(100) + '<button class="btn" data-act="custom" data-id="' + esc(p.id) + '" aria-expanded="' + (customFor === p.id) + '">自訂</button></div>'
+      + (customFor === p.id ? '<form class="inline" data-form="custom"><input id="f-custom" data-draft="custom" type="text" maxlength="4" autocomplete="off" placeholder="例如 10 或 -3" aria-label="' + esc(p.n) + '的分數"><button class="btn">送出</button></form>' : '');
+  }
+  function logView(){
+    const l = logs();
+    if(!l.length) return '';
+    const last = l[l.length - 1], many = last.g ? l.filter(x => x.g === last.g).length : 1;
+    const who = many > 1 ? (last.k ? teamName(last.k) + '每人' : many + ' 人各') : nameOf(last.p);
+    return '<div class="undo"><span>剛才：' + esc(who) + ' ' + signed(last.d) + '</span><button class="btn" data-act="undo" data-id="' + esc(last.id) + '">復原</button></div>'
+      + '<button class="link" data-act="log" aria-expanded="' + showLog + '">' + (showLog ? '收起紀錄' : '看紀錄') + '</button>'
+      + (showLog ? '<ul>' + l.slice(-30).reverse().map(x => '<li class="item">' + face(x.p) + '<span class="who">' + esc(nameOf(x.p)) + '</span><span>' + signed(x.d) + '</span></li>').join('') + '</ul>' : '');
+  }
+
+  function giftView(){
+    const list = players();
+    if(!list.length) return [emptyView(), '', ''];
+    return [revealView(), '<section>' + writeView(list) + '</section>', admin ? giftAdminView(list) : ''];
+  }
+  function writeView(list){
+    const done = list.filter(p => gifts()[p.id] !== undefined).length;
+    const head = (t, id) => '<div class="head"><h2 class="with-face">' + (id ? face(id) : '') + '<span>' + t + '</span></h2><span class="soft small">' + done + '/' + list.length + ' 寫好了</span></div>';
+    const mine = !picking && list.find(p => p.id === me);
+    if(!mine){
+      return head('你是誰？') + '<div class="names">' + list.map(p => {
+        const ok = gifts()[p.id] !== undefined;
+        return '<button class="btn" data-act="pick" data-id="' + esc(p.id) + '"' + (ok && p.id !== me ? ' disabled' : '') + '>' + face(p.id) + '<span>' + esc(p.n) + '</span>' + (ok ? ICON_CHECK : '') + '</button>';
+      }).join('') + '</div>';
+    }
+    if(sending === mine.id) return head(esc(mine.n) + '的禮物', mine.id) + '<div class="mine"><p class="quote">' + esc((drafts.gift || '').trim()) + '</p></div><p>送出中，先別關掉。</p>';
+    const other = '<button class="link" data-act="repick">不是' + esc(mine.n) + '</button>';
+    if(gifts()[mine.id] !== undefined){
+      return head(esc(mine.n) + '的禮物', mine.id) + (opened() ? '' : '<div class="mine"><p class="quote">' + esc(gifts()[mine.id]) + '</p></div>') + '<p class="lock">' + ICON_LOCK + (opened() ? '已送出並鎖定' : '已鎖定，等主持人公布') + '</p>' + other;
+    }
+    if(confirming){
+      return head('確定送出？') + '<div class="mine"><p class="quote">' + esc((drafts.gift || '').trim()) + '</p></div><p>送出就不能改了。</p>'
+        + '<div class="acts"><button class="btn go" data-act="send">送出</button><button class="btn" data-act="edit">再改一下</button></div>';
+    }
+    return head(esc(mine.n) + '的禮物', mine.id) + '<form data-form="gift"><label class="fld"><span>用一句話吹捧它</span><em class="hint">別透漏你是誰</em>'
+      + '<textarea id="f-gift" data-draft="gift" maxlength="' + GIFT_MAX + '" placeholder="例如：全宇宙只有三個人擁有過"></textarea></label>'
+      + '<p class="soft small" id="left"></p><div class="acts"><button class="btn go">寫好了</button></div></form>' + other;
+  }
+  function revealView(){
+    const order = giftIds(), names = (game.state || {}).names || {};
+    if(!order.length) return '';
+    if(!opened()){
+      const missing = players().length - order.length;
+      return admin ? '<section><div class="head"><h2>交換禮物</h2><span class="soft small">共 ' + order.length + ' 份</span></div>'
+        + askBtn('open', '公布句子', missing ? '還有 ' + missing + ' 人沒寫，照樣公布' : '確定公布', 'go full') + '</section>' : '';
+    }
+    return '<section><div class="head"><h2>交換禮物</h2><span class="soft small">共 ' + order.length + ' 份</span></div><ol>' + order.map((id, i) =>
+      '<li class="gift"><span class="score">' + (i + 1) + '</span><div><p class="quote">' + esc(gifts()[id]) + '</p>'
+      + (names[id] && !revealQ.includes(id) ? '<p class="owner' + (id === freshId ? ' fresh' : '') + '">' + face(id) + '<span>' + esc(nameOf(id)) + '送的</span></p>' : '')
+      + (admin ? '<div class="acts"><button class="btn" data-act="name" data-id="' + esc(id) + '">' + (names[id] ? '收回名字' : '揭曉是誰') + '</button></div>' : '')
+      + '</div></li>').join('') + '</ol>' + (admin ? '<div class="acts">' + askBtn('close', '收回句子', '確定收回') + '</div>' : '') + '</section>';
+  }
+  function giftAdminView(list){
+    return '<section><div class="head"><h2>主持人</h2></div><ul>' + list.map(p => {
+      const ok = gifts()[p.id] !== undefined;
+      return '<li class="item">' + face(p.id) + '<span class="who">' + esc(p.n) + '</span>' + (ok ? askBtn('clear:' + p.id, '讓他重寫', '確定清掉') : '<span class="soft">還沒寫</span>') + '</li>';
+    }).join('') + '</ul></section>';
+  }
+
+  // 影響大的動作要按兩下
+  function askBtn(key, label, sureText, cls){
+    const on = asking === key;
+    cls = cls || '';
+    return '<button class="btn ' + (on ? 'warn ' + cls.replace('go', '') : cls) + '" data-act="ask" data-key="' + esc(key) + '"' + (on ? ' data-now="1"' : '') + '>' + (on ? sureText : label) + '</button>';
+  }
+
+  // 選角色：再點一次取消；被選走的標出來，但還是能選
+  let chosen = {add: '', edit: ''};
+  function charPick(slot){
+    const used = players().filter(p => slot === 'add' || p.id !== renaming).map(p => p.c);
+    return '<div class="pick"><p>選角色 <span class="soft small">不選就用備用</span></p><div class="chars">' + CHARS.map(([c, n]) =>
+      '<button type="button" class="char' + (used.includes(c) ? ' used' : '') + '" data-act="char" data-key="' + slot + '" data-id="' + c + '" aria-pressed="' + (chosen[slot] === c) + '" aria-label="' + n + (used.includes(c) ? '，已選' : '') + '">'
+      + pic(c) + '<span>' + (used.includes(c) ? '已選' : n) + '</span></button>').join('') + '</div></div>';
+  }
+  function setupView(){
+    const list = players();
+    return '<section><div class="head"><h2>朋友</h2><span class="soft small">' + list.length + ' 人</span></div>'
+      + '<form data-form="people"><label class="fld"><span>名字</span><input id="f-people" data-draft="people" maxlength="' + NAME_MAX + '" autocomplete="off"></label>' + charPick('add') + '<div class="acts"><button class="btn go">加入</button></div></form>'
+      + '<ul class="list">' + list.map(p => renaming === p.id
+        ? '<li class="item edit"><form data-form="rename"><div class="inline"><input id="f-rename" data-draft="rename" maxlength="' + NAME_MAX + '" aria-label="新名字" autocomplete="off"><button class="btn">存</button></div>' + charPick('edit') + '</form></li>'
+        : '<li class="item">' + face(p.id) + '<span class="who">' + esc(p.n) + '</span><button class="btn" data-act="rename" data-id="' + esc(p.id) + '">修改</button>' + askBtn('del:' + p.id, '刪除', '確定刪除') + '</li>').join('') + '</ul></section>'
+      + teamsView(list)
+      + '<section><div class="head"><h2>重來</h2></div><div class="acts">' + askBtn('zero', '分數歸零', '確定歸零') + askBtn('reset', '全部清空', '確定清空') + '</div></section>';
+  }
+
+  function adminView(){
+    if(admin) return '<button class="link" data-act="logout">離開主持模式</button>';
+    if(!showLogin) return '<button class="link" data-act="login">主持人</button>';
+    return '<form class="inline" data-form="login"><input id="f-pw" type="password" autocomplete="current-password" placeholder="管理密碼" aria-label="管理密碼"><button class="btn">進入</button></form>';
+  }
+  function countLeft(){ const el = document.getElementById('left'); if(el) el.textContent = '還能寫 ' + (GIFT_MAX - (drafts.gift || '').length) + ' 字'; }
+
+  // ---------- 操作 ----------
+  const sure = {
+    del(id){
+      const paths = {...giftGone(id), ['players/' + id]: null};
+      logs().filter(l => l.p === id).forEach(l => { paths['log/' + l.id] = null; });
+      return write(paths, '已刪除');
+    },
+    clear: id => write(giftGone(id), '可以重寫了'),
+    open: () => write({'state/names/_open': true}, '已公布'),
+    close: () => write({'state/names': null}, '已收回'),
+    zero: () => write({log: null}, '已歸零'),
+    reset: () => write({players: null, log: null, gifts: null, state: null, teams: null, play: null}, '已清空')
+  };
+  async function sendGift(id, text){
+    try{
+      // 交易：這個名字已經送過就不蓋掉
+      const res = await runTransaction(ref(db, 'game/gifts/' + id), cur => cur === null ? text : undefined);
+      if(res.committed){
+        // 有人送出就整個重新打亂。已經開始揭曉的話編號不再動，新的排最後，免得大家對不上
+        const fixed = giftIds().some(isNamed);
+        runTransaction(ref(db, 'game/state/order'), cur => {
+          const ids = [...new Set(Object.entries(cur || {}).sort((a, b) => a[0] < b[0] ? -1 : 1).map(x => x[1]).concat(Object.keys(gifts()), id))];
+          if(!fixed) for(let i = ids.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+          return Object.fromEntries(ids.map((x, i) => ['k' + String(i).padStart(3, '0'), x]));
+        }).catch(e => console.error('order error', e));   // 沒存到也沒關係，giftIds() 會把它排在最後
+        Sfx.play('send');
+      }
+      delete drafts.gift;
+      toast(res.committed ? '已鎖定' : '這個名字已經送過了');
+    }catch(e){ console.error('gift error', e); toast('沒送成功，再試一次'); }
+    sending = '';
+    render();
+  }
+  const act = {
+    reload: () => location.reload(),
+    parade(){ parade(); },
+    add: d => write({['log/' + newId('log')]: {p: d.id, d: Number(d.d)}}),
+    undo(d){ const l = logs(), x = l.find(y => y.id === d.id), ids = x && x.g ? l.filter(y => y.g === x.g).map(y => y.id) : [d.id]; return write(Object.fromEntries(ids.map(id => ['log/' + id, null]))); },
+    custom(d){ customFor = customFor === d.id ? '' : d.id; delete drafts.custom; return 'f-custom'; },
+    log(){ showLog = !showLog; },
+    pick(d){ if(me !== d.id) delete drafts.gift; me = d.id; picking = false; confirming = false; store.set('localStorage', 'game-me', me); },
+    repick(){ picking = true; confirming = false; },
+    edit(){ confirming = false; return 'f-gift'; },
+    send(){
+      if(!online){ toast('沒有網路，還沒送出'); return; }
+      const id = me;
+      sending = id; confirming = false;
+      sendGift(id, (drafts.gift || '').trim());   // 不等它，畫面先換成「送出中」
+    },
+    name: d => write({['state/names/' + d.id]: ((game.state || {}).names || {})[d.id] ? null : true}),
+    rename(d){ renaming = d.id; drafts.rename = nameOf(d.id); chosen.edit = charOf(d.id) === 'spare' ? '' : charOf(d.id); },
+    char(d){ chosen[d.key] = chosen[d.key] === d.id ? '' : d.id; },
+    async ask(d){
+      if(!d.now){ asking = d.key; askedAt = Date.now(); return; }
+      if(Date.now() - askedAt < 600) return;   // 連點兩下不算確認
+      const [k, id] = d.key.split(':');
+      asking = '';
+      await sure[k](id);
+    },
+    login(){ showLogin = true; return 'f-pw'; },
+    logout(){ admin = false; showLogin = false; stopShow(); store.set('sessionStorage', 'game-admin', null); }
+  };
+  const form = {
+    async custom(){
+      const n = Number((drafts.custom || '').normalize('NFKC').trim().replace(/[−－]/g, '-').replace('＋', '+'));
+      if(!Number.isInteger(n) || !n || Math.abs(n) > 999){ toast('請輸入整數'); return false; }
+      if(await write({['log/' + newId('log')]: {p: customFor, d: n}})){ customFor = ''; delete drafts.custom; }
+    },
+    gift(){ if(!(drafts.gift || '').trim()){ toast('先寫一句話'); return false; } confirming = true; },
+    async people(){
+      const n = (drafts.people || '').trim(), list = players();
+      if(!n || list.some(p => p.n === n)){ toast(n ? '名字重複' : '先寫名字'); return false; }
+      const p = {n, o: list.reduce((m, x) => Math.max(m, x.o), 0) + 1};
+      if(chosen.add) p.c = chosen.add;
+      if(await write({['players/' + newId('players')]: p}, '加了' + n)){ delete drafts.people; chosen.add = ''; }
+    },
+    async rename(){
+      const n = (drafts.rename || '').trim();
+      if(!n || players().some(p => p.n === n && p.id !== renaming)){ toast(n ? '名字重複' : '先寫名字'); return false; }
+      if(await write({['players/' + renaming + '/n']: n, ['players/' + renaming + '/c']: chosen.edit || null}, '已修改')) renaming = '';
+    },
+    async login(el){
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(el.querySelector('input').value));
+      const hash = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+      if(hash !== ADMIN_PASSWORD_HASH){ toast('密碼不對'); return false; }
+      admin = true; showLogin = false; stopShow(); store.set('sessionStorage', 'game-admin', '1');
+    }
+  };
+  function go(t){ tab = t; stopShow(); asking = ''; history.replaceState(null, '', '#' + t); render(); scrollTo(0, 0); autoParade(); }
+
+  // 加分與復原可以連按；其他動作一次做一件，避免重複送出
+  const FAST = ['add', 'undo'], WRITES = ['name', 'ask'];
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if(!b || b.disabled) return;
+    if(b.dataset.tab) return go(b.dataset.tab);
+    const k = b.dataset.act;
+    if(!k) return;
+    if(k !== 'ask') asking = '';
+    if(FAST.includes(k)){ act[k]({...b.dataset}); return; }
+    let focus;
+    if(WRITES.includes(k)){
+      if(busy){ toast('還在存，等一下'); return; }
+      busy = true;
+      try{ focus = await act[k]({...b.dataset}); }finally{ busy = false; }
+    } else focus = act[k]({...b.dataset});
+    render();
+    if(typeof focus === 'string'){ const el = document.getElementById(focus); if(el) el.focus(); }
+  });
+  $app.addEventListener('submit', async e => {
+    e.preventDefault();
+    const k = e.target.dataset.form, writes = k !== 'login' && k !== 'gift';
+    if(writes && busy){ toast('還在存，等一下'); return; }
+    if(writes) busy = true;
+    let r;
+    try{ r = await form[k](e.target); }finally{ if(writes) busy = false; }
+    if(r !== false){ if(document.activeElement) document.activeElement.blur(); render(); }
+  });
+  $app.addEventListener('input', e => { const k = e.target.dataset.draft; if(k){ drafts[k] = e.target.value; countLeft(); } });
+  addEventListener('hashchange', () => { tab = location.hash.slice(1); stopShow(); render(); });
+
+  // ---------- 專心模式 ----------
+  // game/focus = {p:頁面 board 白板／banner 合照字幅／grad 打擊犯罪, t:換頁的時間, x:白板的字, l:下面要不要排排站}
+  // 主持人換頁（t 變了）就把大家拉回來；只改字不拉。主持人自己不會被拉，要投影時按「我也看」
+  const $focus = document.getElementById('focus');
+  const FC_PAGES = [['board', '白板'], ['banner', '合照'], ['grad', '打擊犯罪'], ['gift', '交換禮物']];
+  let fcWatch = false, fcLine = false, fcShown = '', fcLineKey = '', fcAsk = false, fcSound = '', fcTimer;
+  let fcLeft = store.get('sessionStorage', 'focus-left') || '';
+  const fcData = () => (game && game.focus && game.focus.p && (game.focus.p !== 'game' || GAME_BY[game.focus.g])) ? game.focus : null;
+  const fcKey = f => f.p + ':' + f.t + (f.p === 'game' ? ':' + f.g + ':' + (f.s && GAME_BY[f.g].tool ? 1 : 0) : '');
+  function focusOn(){ const f = fcData(); return !!f && (admin ? fcWatch : String(f.t) !== fcLeft); }
+  // 別的主持人改了白板：自己沒在打字的話，框裡跟著換
+  function fcSync(){ const f = fcData(), a = document.activeElement; if(f && !(a && a.id === 'f-focus')) drafts.focus = f.x || ''; }
+  const fcInert = v => document.querySelectorAll('.mast,.tabs,main,#pop').forEach(e => { e.inert = v; });
+
+  function focusPanel(){
+    const f = fcData();
+    const line = f ? !!f.l : fcLine, g = f && f.p === 'game' ? GAME_BY[f.g] : null;
+    const seen = f ? (g ? g.name + (g.tool && !f.s ? '（說明）' : '') : (FC_PAGES.find(x => x[0] === f.p) || ['', f.p === 'draw' ? '隨機分隊' : '開著'])[1]) : '';
+    return '<section class="fc-panel"><div class="head"><h2>投影</h2><span class="soft small">' + (f ? '大家在看：' + esc(seen) : '沒開') + '</span></div>'
+      + (f ? '<div class="acts" style="margin-top:0"><button class="btn" data-act="fcWatch">我也看</button><button class="btn warn" data-act="fcEnd">結束投影</button></div>' : '')
+      + '<p class="fc-sub">遊戲</p><div class="acts fc-pages" style="margin-top:var(--space-xs)">' + GAMES.map(x => '<button class="btn" data-act="fcGame" data-id="' + x.id + '" aria-pressed="' + (!!g && g.id === x.id) + '">' + esc(x.name) + '</button>').join('') + '</div>'
+      + (g ? '<div class="acts">' + (g.tool && !f.s ? '<button class="btn go" data-act="fcStep" data-d="1">開始</button>' : '') + '<button class="btn" data-act="fcGame" data-id="' + g.id + '">重播說明</button></div>' + (g.tool ? HOSTS[g.id]() : '') : '')
+      + '<p class="fc-sub">其他畫面</p><div class="acts fc-pages" style="margin-top:var(--space-xs)">' + FC_PAGES.map(([k, t]) => '<button class="btn" data-act="fcGo" data-id="' + k + '" aria-pressed="' + (!!f && f.p === k) + '">' + t + '</button>').join('') + '</div>'
+      + (g ? '' : '<label class="fld" style="margin-top:var(--space-md)"><span>白板的字</span><textarea id="f-focus" data-draft="focus" maxlength="300" placeholder="打的字大家馬上看到"></textarea></label>'
+          + '<label class="check"><input type="checkbox" id="f-line"' + (line ? ' checked' : '') + '>下面排排站</label>')
+      + '</section>';
+  }
+
+  function focusHtml(f){
+    if(f.p === 'game') return BARS + gameHtml(f) + BARS;
+    if(f.p === 'draw') return BARS + drawHtml(f) + BARS;
+    if(f.p === 'gift') return BARS + '<div class="fc-page fc-gift"><h2>交換禮物</h2><div class="fg-body"></div></div>' + BARS;
+    let page;
+    if(f.p === 'banner') page = '<div class="fc-page fc-banner"><div class="st-rays" aria-hidden="true"></div><span class="l s">第二屆</span><span class="l b"><b class="k">洪</b>圖大展</span><span class="l b">前途無<b class="k">梁</b></span><span class="l m">運動會</span></div>';
+    else if(f.p === 'grad'){
+      const cc = ['accent', 'crt-r', 'crt-b', 'crt-c', 'ink', 'paper'];
+      const conf = Array.from({length: 46}, (_, i) => '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--cc:var(--color-' + cc[i % cc.length] + ');--d:' + (2.4 + Math.random() * 2.2).toFixed(2) + 's;--w:-' + (Math.random() * 4).toFixed(2) + 's;--r:' + Math.round(360 + Math.random() * 720) + 'deg"></i>').join('');
+      page = '<div class="fc-page fc-grad"><div class="st-rays" aria-hidden="true"></div><div class="fc-conf" aria-hidden="true">' + conf + '</div><h2 aria-label="' + GRAD.lines.join('，') + '">' + GRAD.rows.map(row => '<span class="gr">' + row.map(j => '<span class="gl">' + [...GRAD.lines[j]] .map((c, k) => '<b style="--t:' + (GRAD.start[j] + k * GRAD.step).toFixed(2) + 's;--cc:var(--color-' + ['accent', 'crt-r', 'crt-b', 'crt-c'][(j + k) % 4] + ')">' + c + '</b>').join('') + '</span>').join('') + '</span>').join('') + '</h2><div class="fc-who"><img src="' + CHAR_DIR + 'geng-grad-full.webp" alt=""></div></div>';
+    }
+    else page = '<div class="fc-page fc-board"><div class="fc-text"><span></span></div><div class="fc-line" aria-hidden="true" hidden></div></div>';
+    return BARS + page + BARS;
+  }
+  // 白板的字：最長那一行越短字越大，塞不下就一直縮
+  function fitText(){
+    const box = $focus.querySelector('.fc-text'), el = box && box.firstChild;
+    if(!el) return;
+    const longest = Math.max(1, ...el.textContent.split('\n').map(t => [...t].length));
+    let size = Math.min(innerHeight * .28, Math.max(innerWidth * .16, box.clientWidth * .92 / longest));
+    el.style.fontSize = size + 'px';
+    while(size > 14 && el.offsetHeight > box.clientHeight){ size *= .9; el.style.fontSize = size + 'px'; }
+  }
+  function renderFocus(){
+    const f = fcData();
+    document.body.classList.toggle('casting', admin && !!f);
+    if(!f) fcWatch = false;
+    if(!focusOn()){
+      fcHold = false; $focus.classList.remove('hold');
+      if(!$focus.hidden){ $focus.hidden = true; $focus.innerHTML = ''; fcShown = ''; fcLineKey = ''; fcAsk = false; fcClear(); fcInert(false); autoParade(); }
+      return;
+    }
+    const key = fcKey(f);
+    if(key !== fcShown){
+      fcShown = key; fcLineKey = ''; fgKey = ''; fcAsk = false; fcHold = false; $focus.classList.remove('hold'); fcClear();
+      $focus.innerHTML = focusHtml(f); $focus.hidden = false; fcBuiltAt = performance.now(); fitIntro(); fitDraw();
+      if(!admin || !document.activeElement || document.activeElement.id !== 'f-focus') $focus.focus({preventScroll: true});   // 主持人正在打字就不搶
+      stopShow();
+      fcSound = f.p === 'game' ? (f.s && GAME_BY[f.g].tool ? 'send' : 'game') : f.p;
+      if(window.introDone) playFocusSound();
+    }
+    if(fcHold) return;
+    fcInert(true);
+    if(f.p === 'game') updateTool(f);
+    if(f.p === 'gift') updateGiftFocus();
+    if(f.p === 'board'){
+      const box = $focus.querySelector('.fc-text'), text = f.x || '';
+      if(box.firstChild.textContent !== text){ box.firstChild.textContent = text; box.classList.toggle('empty', !text.trim()); }
+      const line = $focus.querySelector('.fc-line'), lk = f.l ? players().map(p => charOf(p.id)).join(',') : '';
+      if(lk !== fcLineKey){
+        fcLineKey = lk; line.hidden = !f.l;
+        line.innerHTML = f.l ? players().map((p, i) => '<span style="--i:' + i + '">' + bigImg(charOf(p.id)) + '</span>').join('') : '';
+      }
+      fitText();
+    }
+  }
+  function playFocusSound(){ if(!fcSound) return; const k = fcSound; fcSound = ''; if(k === 'game') return introSounds(); if(k === 'draw') return drawSounds(); Sfx.play(k === 'grad' ? 'grad' : k === 'banner' ? 'quote' : 'send'); }
+  // 投影中有人加減分：先藏起來、切到計分榜演；演完（或被跳過）再拿回來，動畫跟計時都沒停
+  function holdFocus(to = 'score'){
+    if(fcHold || $focus.hidden) return;
+    fcHold = true; $focus.classList.add('hold'); fcInert(false); fcAskShow(false);
+    if(tab !== to){ tab = to; history.replaceState(null, '', '#' + to); render(); scrollTo(0, 0); }
+  }
+  function releaseFocus(){
+    if(!fcHold) return;
+    fcHold = false; $focus.classList.remove('hold');
+    renderFocus();
+    if(!$focus.hidden) $focus.focus({preventScroll: true});
+  }
+  document.addEventListener('intro-done', () => { renderFocus(); playFocusSound(); });
+  addEventListener('resize', () => { if(!$focus.hidden) fitText(); });
+
+  // 點一下問要不要離開
+  function fcAskShow(v){
+    fcAsk = v;
+    const old = $focus.querySelector('.fc-ask');
+    if(old) old.remove();
+    if(!v) $focus.focus({preventScroll: true});
+    if(v){
+      $focus.insertAdjacentHTML('beforeend', '<div class="fc-ask" role="alertdialog" aria-label="要離開嗎"><p>要離開嗎？</p><div class="acts"><button class="btn" data-fc="stay">留下</button><button class="btn go" data-fc="leave">離開</button></div></div>');
+      $focus.querySelector('[data-fc="stay"]').focus();
+    }
+  }
+  function fcLeave(){
+    const f = fcData();
+    if(admin) fcWatch = false;
+    else if(f){ fcLeft = String(f.t); store.set('sessionStorage', 'focus-left', fcLeft); }
+    renderFocus(); render();
+  }
+  $focus.addEventListener('click', e => {
+    const b = e.target.closest('[data-fc]');
+    if(b){ if(b.dataset.fc === 'leave') fcLeave(); else fcAskShow(false); return; }
+    if(!e.target.closest('.fc-ask')) fcAskShow(!fcAsk);
+  });
+  addEventListener('keydown', e => { if(e.key === 'Escape' && !$focus.hidden){ e.stopImmediatePropagation(); fcAskShow(!fcAsk); } }, true);
+
+  // 主持人面板的操作
+  Object.assign(act, {
+    fcGo(d){
+      const f = fcData();
+      return write({focus: {p: d.id, t: Date.now(), x: (drafts.focus !== undefined ? drafts.focus : f && f.x) || '', l: f ? !!f.l : fcLine}});
+    },
+    fcWatch(){ fcWatch = true; renderFocus(); },
+    fcEnd(){ fcWatch = false; return write({focus: null}, '已結束'); }
+  });
+  WRITES.push('fcGo', 'fcEnd');
+  // 只改白板的字或排排站；別的主持人剛好按了結束，就不寫（不然會留下一筆沒有頁面的資料）
+  const fcPatch = v => save(() => runTransaction(ref(db, 'game/focus'), cur => cur && cur.p ? Object.assign(cur, v) : undefined));
+  // 白板邊打邊同步（錯字也看得到），停手 0.2 秒才送，免得一個字送一次
+  $app.addEventListener('input', e => {
+    if(e.target.id !== 'f-focus') return;
+    clearTimeout(fcTimer);
+    fcTimer = setTimeout(() => { if(fcData()) fcPatch({x: drafts.focus || ''}); }, 200);
+  });
+  $app.addEventListener('change', e => {
+    if(e.target.id !== 'f-line') return;
+    fcLine = e.target.checked;
+    if(fcData()) fcPatch({l: fcLine});
+  });
+
+
+  // ---------- 分隊 ----------
+  // players/<id>/t = 'a'|'b'，隊名在 teams/{a,b}。隊伍加分一次寫好幾筆、同一個 g：大家看到一起慶祝，復原也一起
+  let teamCustom = '', multiOn = false, multiSel = [];
+  const num = s => Number((s || '').normalize('NFKC').trim().replace(/[−－]/g, '-').replace('＋', '+'));
+  const okPts = n => Number.isInteger(n) && n !== 0 && Math.abs(n) <= 999;
+  function addMany(ids, d, k){
+    const g = newId('log'), paths = {};
+    ids.forEach(p => { paths['log/' + newId('log')] = k ? {p, d, g, k} : {p, d, g}; });
+    return write(paths);
+  }
+  const legend = () => hasTeams() ? '<p class="legend">' + TEAMS.map(k => '<span class="tm-' + k + '"><i></i>' + esc(teamName(k)) + '</span>').join('') + '</p>' : '';
+  function teamPad(){
+    const rows = TEAMS.filter(k => members(k).length).map(k => '<div class="tp-row tm-' + k + '"><span class="tp-name">' + esc(teamName(k)) + ' <span class="small">' + members(k).length + ' 人</span></span>'
+      + '<button class="btn" data-act="teamAdd" data-key="' + k + '" data-d="100" aria-label="' + esc(teamName(k)) + '每人 +100">+100</button>'
+      + '<button class="btn" data-act="teamCustom" data-key="' + k + '" aria-expanded="' + (teamCustom === k) + '">自訂</button></div>'
+      + (teamCustom === k ? '<form class="inline" data-form="teamCustom"><input id="f-tcustom" data-draft="tcustom" type="text" maxlength="4" autocomplete="off" placeholder="每人幾分，例如 50 或 -10" aria-label="' + esc(teamName(k)) + '每人幾分"><button class="btn">送出</button></form>' : '')).join('');
+    const multi = multiOn ? '<form class="multi" data-form="multi"><p class="small">選人（可以跨隊）</p><div class="picks">' + players().map(p => '<button type="button" class="btn" data-act="multiPick" data-id="' + esc(p.id) + '" aria-pressed="' + multiSel.includes(p.id) + '">' + face(p.id) + '<span>' + esc(p.n) + '</span></button>').join('') + '</div>'
+      + '<div class="inline"><input id="f-multi" data-draft="multi" type="text" maxlength="4" autocomplete="off" placeholder="每人幾分" aria-label="每人幾分"><button class="btn go">一起加</button></div></form>' : '';
+    return '<div class="tpad">' + rows + '<button class="link" data-act="multi" aria-expanded="' + multiOn + '">' + (multiOn ? '收起一起加分' : '一起加分') + '</button>' + multi + '</div>';
+  }
+  function teamsView(list){
+    if(!list.length) return '';
+    const inp = k => { if(drafts['team' + k] === undefined) drafts['team' + k] = teamName(k); return '<label class="fld"><span>' + (k === 'a' ? '第一隊' : '第二隊') + '</span><input id="f-team' + k + '" data-draft="team' + k + '" maxlength="10" autocomplete="off"></label>'; };
+    return '<section><div class="head"><h2>分隊</h2><span class="soft small">' + TEAMS.map(k => esc(teamName(k)) + ' ' + members(k).length).join('・') + '</span></div>'
+      + '<form data-form="teams"><div class="grid2">' + inp('a') + inp('b') + '</div><div class="acts"><button class="btn">存隊名</button></div></form>'
+      + '<div class="acts">' + askBtn('shuffle', '隨機分隊', '確定重分') + '</div>'
+      + '<ul class="list">' + list.map(p => '<li class="item">' + face(p.id) + '<span class="who">' + esc(p.n) + '</span><span class="seg">' + TEAMS.map(k => '<button class="btn tm-' + k + '" data-act="team" data-id="' + esc(p.id) + '" data-key="' + k + '" aria-pressed="' + (p.t === k) + '">' + esc(teamName(k)) + '</button>').join('') + '</span></li>').join('') + '</ul></section>';
+  }
+  Object.assign(act, {
+    teamAdd: d => addMany(members(d.key).map(p => p.id), Number(d.d), d.key),
+    teamCustom(d){ teamCustom = teamCustom === d.key ? '' : d.key; delete drafts.tcustom; return 'f-tcustom'; },
+    multi(){ multiOn = !multiOn; multiSel = []; delete drafts.multi; },
+    multiPick(d){ multiSel = multiSel.includes(d.id) ? multiSel.filter(x => x !== d.id) : multiSel.concat(d.id); },
+    team: d => write({['players/' + d.id + '/t']: teamOf(d.id) === d.key ? null : d.key})
+  });
+  WRITES.push('teamAdd', 'team');
+  // 交換禮物投影：還沒公布只寫份數；公布後列句子，揭曉演完的才寫名字
+  let fgKey = '';
+  function updateGiftFocus(){
+    const body = $focus.querySelector('.fg-body'), order = giftIds();
+    if(!body) return;
+    const shown = id => isNamed(id) && !revealQ.includes(id);
+    const key = [opened(), order.length, freshId].concat(order.map(id => (gifts()[id] || '') + (shown(id) ? '|' + nameOf(id) : ''))).join('\n');
+    if(key === fgKey && body.firstChild) return;
+    fgKey = key;
+    body.className = 'fg-body' + (opened() && order.length ? ' fg-list' : '');
+    body.innerHTML = !opened() || !order.length ? '<p class="fg-wait">' + (order.length ? '共 ' + order.length + ' 份' : '等大家寫') + '</p>'
+      : order.map((id, i) => '<li><b>' + (i + 1) + '</b><div><p>' + esc(gifts()[id] || '') + '</p>'
+        + (shown(id) ? '<p class="owner' + (id === freshId ? ' fresh' : '') + '">' + face(id) + '<span>' + esc(nameOf(id)) + '送的</span></p>' : '') + '</div></li>').join('');
+    fitGift();
+  }
+  function fitGift(){
+    const box = $focus.querySelector('.fg-list');
+    if(!box) return;
+    let size = Math.min(innerHeight * .06, innerWidth * .06);
+    box.style.fontSize = size + 'px';
+    while(size > 12 && box.scrollHeight > box.clientHeight + 1){ size *= .92; box.style.fontSize = size + 'px'; }
+  }
+  addEventListener('resize', () => { if($focus.querySelector('.fg-list')) fitGift(); });
+  // 隨機分隊投影
+  const DR0 = 4, DRS = 1.2, DR_READY = 3.2;   // 先「準備開始隨機分組！」3 秒多，第一個人 4 秒出來，每人間隔 1.2 秒
+  const drawIds = f => (f.o || '').split(',').filter(id => (game.players || {})[id] && teamOf(id));
+  const drawEl = f => Math.max(0, (sNow() - f.t) / 1000);
+  function drawHtml(f){
+    const ids = drawIds(f), el = drawEl(f), side = {a: [], b: []}, end = DR0 + ids.length * DRS + .4 - el;
+    ids.forEach((id, i) => { side[teamOf(id)].push('<li class="dr-p" style="--d:' + (DR0 + i * DRS - el).toFixed(2) + 's">' + face(id) + '<span>' + esc(nameOf(id)) + '</span></li>'); });
+    return '<div class="fc-page dr" style="--end:' + end.toFixed(2) + 's;--ready:' + (DR_READY - el).toFixed(2) + 's"><p class="dr-ready" aria-hidden="true"><span>準備開始<br>隨機分組！</span></p><h2 class="dr-title"><span class="a">隨機分隊</span><span class="b">分好了！</span></h2><div class="dr-cols">'
+      + TEAMS.map(k => '<div class="dr-side done tm-' + k + '"><h3>' + esc(teamName(k)) + '</h3><ol>' + side[k].join('') + '</ol></div>').join('') + '</div></div>';
+  }
+  function fitDraw(){
+    const page = $focus.querySelector('.dr');
+    if(!page) return;
+    const c = page.querySelector('.dr-cols').getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height * .45;
+    page.querySelectorAll('.dr-p').forEach(li => {
+      li.style.animation = 'none'; const r = li.getBoundingClientRect(); li.style.animation = '';
+      li.style.setProperty('--dx', (cx - r.left - r.width / 2).toFixed(1) + 'px');
+      li.style.setProperty('--dy', (cy - r.top - r.height / 2).toFixed(1) + 'px');
+      li.style.setProperty('--dk', Math.max(1.4, Math.min(3, c.width * .6 / r.width)).toFixed(2));   // 中間亮相放大到畫面六成寬
+    });
+  }
+  addEventListener('resize', () => { if($focus.querySelector('.dr')) fitDraw(); });
+  function drawSounds(){
+    const f = fcData(); if(!f || f.p !== 'draw') return;
+    const n = drawIds(f).length, past = drawEl(f) * 1000;
+    [[0, 'suspense', DR_READY], [DR_READY * 1000, 'go']].concat(Array.from({length: n}, (_, i) => [(DR0 + i * DRS) * 1000, 'line'])).concat([[(DR0 + n * DRS + .4) * 1000, 'reveal']]).forEach(([ms, snd, arg]) => {
+      if(ms - past > -150) fcTimers.push(setTimeout(() => { if(!fcHold) Sfx.play(snd, arg); }, Math.max(0, ms - past)));
+    });
+  }
+  // 隨機分隊：這兩組寫死要各自同隊、而且兩組一定分開，其他人真的隨機，兩隊人數補到一樣（單數時多的那隊隨機）
+  const BOUND = [['林寶', '大耳朵寶', '老大寶'], ['彤彤姊', '菜老闆']];
+  function shuffleTeams(){
+    const list = players(), by = n => list.find(p => p.n.trim() === n), pick = () => Math.random() < .5;
+    const flip = pick(), side = [flip ? 'a' : 'b', flip ? 'b' : 'a'], t = {};
+    const missing = BOUND.flat().filter(n => !by(n));
+    BOUND.forEach((g, i) => g.map(by).filter(Boolean).forEach(p => { t[p.id] = side[i]; }));
+    const rest = list.filter(p => !t[p.id]);
+    for(let i = rest.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    const goal = {a: Math.floor(list.length / 2), b: Math.floor(list.length / 2)};
+    if(list.length % 2) goal[pick() ? 'a' : 'b']++;
+    const cnt = k => Object.values(t).filter(x => x === k).length;
+    rest.forEach(p => { t[p.id] = cnt('a') < goal.a ? 'a' : cnt('b') < goal.b ? 'b' : (cnt('a') <= cnt('b') ? 'a' : 'b'); });
+    return {t, missing};
+  }
+  Object.assign(sure, {
+    shuffle(){
+      const {t, missing} = shuffleTeams();
+      // 投影一隊一個輪流分；每隊裡誰先出來是亂的，綁定的人也混在中間
+      const mix = arr => { for(let i = arr.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+      const q = {a: mix(Object.keys(t).filter(id => t[id] === 'a')), b: mix(Object.keys(t).filter(id => t[id] === 'b'))};
+      const first = Math.random() < .5 ? 'a' : 'b', second = first === 'a' ? 'b' : 'a', order = [];
+      while(q.a.length || q.b.length){ if(q[first].length) order.push(q[first].shift()); if(q[second].length) order.push(q[second].shift()); }
+      const f = fcData();
+      const paths = Object.fromEntries(Object.entries(t).map(([id, k]) => ['players/' + id + '/t', k]));
+      paths.focus = {p: 'draw', t: Date.now(), o: order.join(','), x: (f && f.x) || '', l: f ? !!f.l : fcLine};
+      return write(paths, missing.length ? '已分隊（找不到：' + missing.join('、') + '）' : '已隨機分隊');
+    }
+  });
+  Object.assign(form, {
+    async teamCustom(){
+      const n = num(drafts.tcustom), ids = members(teamCustom).map(p => p.id);
+      if(!okPts(n)){ toast('請輸入整數'); return false; }
+      if(!ids.length){ toast('這隊還沒有人'); return false; }
+      if(await addMany(ids, n, teamCustom)){ teamCustom = ''; delete drafts.tcustom; }
+    },
+    async multi(){
+      const n = num(drafts.multi), ids = multiSel.filter(id => nameOf(id));
+      if(!ids.length){ toast('先選人'); return false; }
+      if(!okPts(n)){ toast('請輸入整數'); return false; }
+      if(await (ids.length === 1 ? write({['log/' + newId('log')]: {p: ids[0], d: n}}) : addMany(ids, n))){ multiOn = false; multiSel = []; delete drafts.multi; }
+    },
+    async teams(){
+      const a = (drafts.teama || '').trim(), b = (drafts.teamb || '').trim();
+      if(!a || !b){ toast('隊名不能空白'); return false; }
+      if(a === b){ toast('隊名重複'); return false; }
+      await write({teams: {a, b}}, '已存隊名');
+    }
+  });
+
+  // ---------- 遊戲投影 ----------
+  // game/focus = {p:'game', g:哪個遊戲, t, s:0 說明／1 工具頁}；各遊戲的資料在 game/play/<遊戲>
+  // 時間都用伺服器時間算（.info/serverTimeOffset），比手畫腳跳回計分版的時候也照樣倒數
+  let skew = 0;
+  onValue(ref(db, '.info/serverTimeOffset'), s => { skew = Number(s.val()) || 0; });
+  const sNow = () => Date.now() + skew;
+  const plays = () => game.play || {};
+  const L = (d, x) => ' class="dw' + (x ? ' ' + x : '') + '" pathLength="1" style="--d:' + d + 's"';
+  // 每個遊戲的線條小動畫（viewBox 200×120）
+  const ART = {
+    ox: '<line' + L(.1) + ' x1="80" y1="8" x2="80" y2="112"/><line' + L(.3) + ' x1="120" y1="8" x2="120" y2="112"/><line' + L(.5) + ' x1="38" y1="43" x2="162" y2="43"/><line' + L(.7) + ' x1="38" y1="77" x2="162" y2="77"/>'
+      + '<circle' + L(1.2, 'hl') + ' cx="60" cy="26" r="11"/><line' + L(1.8, 'hot') + ' x1="131" y1="17" x2="149" y2="35"/><line' + L(2, 'hot') + ' x1="149" y1="17" x2="131" y2="35"/>'
+      + '<circle' + L(2.5, 'hl') + ' cx="100" cy="60" r="11"/><line' + L(3.1, 'hot') + ' x1="51" y1="85" x2="69" y2="103"/><line' + L(3.3, 'hot') + ' x1="69" y1="85" x2="51" y2="103"/>'
+      + '<circle' + L(3.8, 'hl') + ' cx="140" cy="94" r="11"/><line' + L(4.5, 'win') + ' x1="46" y1="13" x2="154" y2="107"/>',
+    rice: '<path' + L(.1) + ' d="M54 112H146L138 76H62Z"/><circle' + L(.5) + ' cx="100" cy="96" r="11"/><line class="a-needle" x1="100" y1="96" x2="100" y2="88"/>'
+      + '<line' + L(.8) + ' x1="44" y1="70" x2="156" y2="70"/><path' + L(1.1, 'hl') + ' d="M64 44H136Q132 66 100 66Q68 66 64 44Z"/>'
+      + [90, 104, 97, 110, 93].map((x, i) => '<line class="a-grain" style="--i:' + i + '" x1="' + x + '" y1="6" x2="' + x + '" y2="11"/>').join(''),
+    bottle: '<path' + L(.1) + ' d="M8 62H192L184 104H16Z"/><line' + L(.5) + ' x1="76" y1="62" x2="73" y2="104"/><line' + L(.6) + ' x1="118" y1="62" x2="117" y2="104"/><line' + L(.7) + ' x1="158" y1="62" x2="159" y2="104"/>'
+      + '<text x="96" y="76" style="--d:.9s">+10</text><text x="138" y="76" style="--d:1s">−20</text><text x="172" y="76" style="--d:1.1s">+50</text>'
+      + '<g class="a-bottle"><path' + L(.9, 'hl') + ' d="M30 100h11V88l-3-4v-5h-5v5l-3 4z"/></g>',
+    ball: '<ellipse' + L(.1) + ' cx="100" cy="60" rx="44" ry="28"/>'
+      + [[170, 60], [138, 100], [62, 100], [30, 60], [62, 20], [138, 20]].map(([x, y], i) => '<rect' + L(.4 + i * .12, i === 1 ? 'a-hit' : '') + ' x="' + (x - 10) + '" y="' + (y - 8) + '" width="20" height="16" rx="3"/>').join('')
+      + '<circle class="a-ball" cx="100" cy="60" r="7"/>',
+    mime: '<circle' + L(.1) + ' cx="80" cy="22" r="12"/><line' + L(.4) + ' x1="80" y1="34" x2="80" y2="76"/><line' + L(.6) + ' x1="80" y1="76" x2="66" y2="110"/><line' + L(.7) + ' x1="80" y1="76" x2="94" y2="110"/>'
+      + '<g class="a-arm1"><line' + L(.8) + ' x1="80" y1="48" x2="56" y2="30"/></g><g class="a-arm2"><line' + L(.9) + ' x1="80" y1="48" x2="104" y2="30"/></g>'
+      + '<path' + L(1.1, 'hl') + ' d="M138 10H182Q190 10 190 18V44Q190 52 182 52H150L140 62V52H138Q130 52 130 44V18Q130 10 138 10Z"/><text class="a-q" x="160" y="42">?</text>'
+  };
+  const GAMES = [
+    {id: 'ox', name: 'OOXX', lines: ['兩隊各拿三個圈或叉', '擊掌之後，換下一個人出動', '放上去，或移動自己隊的', '先連成一條線的隊伍獲勝！'], sum: '連線的隊伍每人 +100\n連線的那一位再 +50'},
+    {id: 'rice', name: '米有那麼簡單', tool: true, lines: ['幫對手出題：指定幾克', '在客廳拿任何東西都可以', '憑手感，湊到剛剛好', '上秤！看哪一隊最接近'], sum: '最接近的隊伍每人 +100'},
+    {id: 'bottle', name: '瓶步青雲', tool: true, lines: ['抽出你要推的東西', '在大長桌上用力一推', '停在哪一格，就拿那一格的分數', '也可能扣分，小心發力！'], sum: ''},
+    {id: 'ball', name: '球球你不要過來', lines: ['每隊派出 2 到 3 人', '圍著圈圈坐在椅子上', '把球踢進別人的椅子底下！', '被進洞的人要扣分'], sum: '被進洞的人 −10\n其他人每人 +50'},
+    {id: 'mime', name: '手忙腳亂', tool: true, lines: ['一個人比，隊友猜', '不能出聲，但可以比數字', '時間內，猜對越多越好', '一字、注音提示牌各一次', '答對多的隊伍贏這一回合'], sum: '每回合贏的隊伍每人 +100'}
+  ];
+  const GAME_BY = Object.fromEntries(GAMES.map(g => [g.id, g]));
+  const endS = n => 3.1 + n * 2.4;   // 說明一句一句出完的時間（秒），之後分數牌才出來
+  function introHtml(g){
+    return '<div class="fc-page gi" style="--end:' + endS(g.lines.length) + 's"><div class="gi-head"><div class="gi-art" aria-hidden="true"><svg viewBox="0 0 200 120">' + ART[g.id] + '</svg></div>'
+      + '<h2 class="gi-name" style="--fit:' + fit(g.name) + '">' + esc(g.name) + '</h2></div>'
+      + '<ol class="gi-lines">' + g.lines.map((t, i) => '<li style="--i:' + i + '">' + esc(t) + '</li>').join('') + '</ol>' + ptsHtml(g) + '</div>';
+  }
+  // 量小圖最後的位置，算出一開始要放大、移到畫面中間的量
+  function fitIntro(){
+    const art = $focus.querySelector('.gi-art'), page = art && art.closest('.gi');
+    if(!art) return;
+    art.style.animation = 'none';
+    const a = art.getBoundingClientRect(), p = page.getBoundingClientRect();
+    art.style.animation = '';
+    const k = Math.min(p.width * .72, p.height * .42) / a.width;
+    art.style.setProperty('--k', Math.max(1, k).toFixed(3));
+    art.style.setProperty('--dx', (p.left + p.width / 2 - a.left - a.width / 2).toFixed(1) + 'px');
+    art.style.setProperty('--dy', (p.top + p.height * .5 - a.top - a.height / 2).toFixed(1) + 'px');
+  }
+  addEventListener('resize', () => { if($focus.querySelector('.gi-art')) fitIntro(); });
+  const ptsHtml = g => g.sum ? '<p class="gi-pts">' + esc(g.sum) + '</p>' : '';
+  let fcTimers = [], fcBuiltAt = 0;
+  function introSounds(){
+    const g = GAME_BY[(fcData() || {}).g];
+    if(!g) return;
+    const past = performance.now() - fcBuiltAt;
+    [[200, 'title']].concat(g.lines.map((_, i) => [3100 + i * 2400, 'line'])).forEach(([ms, s]) => {
+      if(ms - past > -150) fcTimers.push(setTimeout(() => { if(!fcHold) Sfx.play(s); }, Math.max(0, ms - past)));
+    });
+  }
+
+  // 米有那麼簡單：左右各一隊，題目克數先放上去，公布時秤到的數字跑上來，最接近的那邊亮起來
+  const rice = () => plays().rice || {};
+  const gram = v => Number.isInteger(v) ? v : null;
+  const riceHtml = () => '<div class="fc-page gt rc">' + TEAMS.map(k => '<div class="rc-half tm-' + k + '" data-k="' + k + '"><p class="rc-team"></p><p class="rc-lab">目標</p><p class="rc-num rc-goal"></p><div class="rc-got"><p class="rc-lab">秤到</p><p class="rc-num rc-m"></p><p class="rc-diff"></p><p class="rc-badge"></p></div></div>').join('') + '</div>';
+  let rcShown = '';
+  function updateRice(){
+    const r = rice(), page = $focus.querySelector('.rc');
+    if(!page) return;
+    TEAMS.forEach(k => {
+      const half = page.querySelector('[data-k="' + k + '"]'), q = gram(r['q' + k]);
+      half.querySelector('.rc-team').textContent = teamName(k);
+      half.querySelector('.rc-goal').innerHTML = q === null ? '？' : q + '<small>克</small>';
+      const mm = gram(r['m' + k]);
+      half.querySelector('.rc-m').innerHTML = mm === null ? '？' : mm + '<small>克</small>';   // 秤到的克數打進來就顯示
+    });
+    const key = r.open ? [r.qa, r.qb, r.ma, r.mb].join(',') : '';
+    if(key === rcShown) return;
+    rcShown = key;
+    page.querySelectorAll('.rc-diff,.rc-badge').forEach(el => { el.innerHTML = ''; });
+    page.querySelectorAll('.rc-half').forEach(el => el.classList.remove('won'));
+    if(key) riceReveal(r, page, key);
+  }
+  async function riceReveal(r, page, my){
+    const ok = k => gram(r['q' + k]) !== null && gram(r['m' + k]) !== null;
+    const gap = k => ok(k) ? Math.abs(r['m' + k] - r['q' + k]) : Infinity, best = Math.min(gap('a'), gap('b'));
+    const half = k => page.querySelector('[data-k="' + k + '"]');
+    // 差距慢慢算：數字從 0 往上跑，大約 4 秒，配鼓聲滾到最後才揭曉
+    if(!fcHold) Sfx.play('suspense', 4);
+    const t0 = performance.now(), dur = calm.matches ? 1 : 4000;
+    await new Promise(done => {
+      const step = () => {
+        if(rcShown !== my || !page.isConnected) return done();
+        const k = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - k, 2);
+        TEAMS.forEach(t => { if(ok(t)) half(t).querySelector('.rc-diff').textContent = '差 ' + Math.round(gap(t) * e) + ' 克'; });
+        if(k < 1) requestAnimationFrame(step); else done();
+      };
+      step();
+    });
+    if(rcShown !== my || !page.isConnected) return;
+    TEAMS.forEach(k => {
+      if(ok(k)) half(k).querySelector('.rc-diff').textContent = gap(k) ? '差 ' + gap(k) + ' 克' : '剛剛好！';
+      if(best < Infinity && gap(k) === best){ half(k).classList.add('won'); half(k).querySelector('.rc-badge').innerHTML = '<span class="rc-win">最接近！</span>'; }
+    });
+    if(!fcHold) Sfx.play('reveal');
+  }
+
+  // 瓶步青雲：誰在推＋拉霸抽要推的東西（主持人手機上按「抽」）
+  const bottle = () => plays().bottle || {};
+  const bItems = () => (bottle().items || 'f g h j k').split(/[\s,，、]+/).filter(Boolean).slice(0, 12);
+  const bottleHtml = () => '<div class="fc-page gt bt"><div class="bt-who"></div><div class="bt-reel" aria-live="polite"><span>？</span></div><ul class="bt-items"></ul></div>';
+  let btWho = null, btSpin = null;
+  function updateBottle(){
+    const b = bottle(), page = $focus.querySelector('.bt');
+    if(!page) return;
+    const who = b.who && nameOf(b.who) ? b.who : '';
+    if(who + charOf(who) !== btWho){
+      btWho = who + charOf(who);
+      page.querySelector('.bt-who').innerHTML = who ? bigImg(charOf(who)) + '<p><small>現在推的是</small>' + esc(nameOf(who)) + '</p>' : '<p><small>等主持人選人</small></p>';
+    }
+    const items = bItems(), list = page.querySelector('.bt-items');
+    if(list.dataset.k !== items.join('|')){ list.dataset.k = items.join('|'); list.innerHTML = items.map((t, i) => '<li data-i="' + i + '">' + esc(t) + '</li>').join(''); btSpin = btSpin && btSpin + '*'; }
+    const sk = b.t ? b.t + ':' + b.i : '';
+    if(sk === btSpin) return;
+    const first = btSpin === null;
+    btSpin = sk;
+    if(sk) spinReel(page, items, b.i, !first || sNow() - b.t < 2500);
+  }
+  async function spinReel(page, items, idx, anim){
+    const reel = page.querySelector('.bt-reel'), span = reel.querySelector('span'), my = btSpin, at = ((idx % items.length) + items.length) % items.length;
+    const show = t => { span.textContent = t; reel.style.setProperty('--fit', fit(t)); };
+    reel.classList.remove('land');
+    page.querySelectorAll('.bt-items li').forEach(li => li.classList.remove('on'));
+    if(anim && !calm.matches && items.length > 1){
+      reel.classList.add('spin');
+      if(!fcHold) Sfx.play('suspense', 2.4);
+      const t0 = performance.now();
+      for(let i = at + 1; performance.now() - t0 < 2400; i++){
+        if(btSpin !== my || !reel.isConnected) return;
+        const p = (performance.now() - t0) / 2400;
+        show(items[i % items.length]);
+        await sleep(50 + 300 * p * p);
+      }
+      reel.classList.remove('spin');
+    }
+    if(btSpin !== my || !reel.isConnected) return;
+    show(items[at] || '？');
+    page.querySelectorAll('.bt-items li').forEach(li => li.classList.toggle('on', Number(li.dataset.i) === at));
+    void reel.offsetWidth; reel.classList.add('land');
+    if(anim && !fcHold) Sfx.play('land');
+  }
+
+  // 手忙腳亂：3、2、1 開始，預設 3 分鐘（主持人可改）；主持人按「答對・下一題」或「Pass」，題目從題庫隨機出、整場不重複
+  const CD_MS = 3000, LENS = [60, 90, 120, 180, 300];
+  const mMs = m => (m.len || 180) * 1000;   // 一回合幾秒，主持人可以改，預設 3 分鐘
+  const BANK = '珍奶 雞排 肉圓 蛋餅 飯糰 油條 豆花 剉冰 芒果 鳳梨 西瓜 香蕉 芭樂 蓮霧 榴槤 荔枝 橘子 檸檬 椰子 葡萄 草莓 蘋果 番茄 玉米 地瓜 茄子 苦瓜 辣椒 洋蔥 豆腐 雞蛋 泡麵 便當 水餃 鍋貼 包子 饅頭 湯圓 粽子 月餅 麻糬 火鍋 烤肉 壽司 拉麵 披薩 漢堡 薯條 熱狗 牛排 炸雞 蛋糕 布丁 冰棒 可樂 咖啡 啤酒 紅酒 奶茶 果汁 牛奶 檳榔 香腸 甘蔗 臭豆腐 鹹酥雞 滷肉飯 爆米花 棉花糖 巧克力 牙刷 牙膏 毛巾 肥皂 梳子 鏡子 拖鞋 雨傘 雨衣 鑰匙 錢包 口罩 眼鏡 手錶 戒指 項鍊 耳環 帽子 圍巾 手套 襪子 皮帶 拉鍊 剪刀 膠帶 電池 蠟燭 掃把 拖把 筷子 湯匙 叉子 吸管 菜刀 鍋子 奶瓶 枕頭 棉被 鬧鐘 水壺 雨鞋 內衣 泳衣 假髮 口紅 香水 面膜 馬桶 沙發 搖椅 樓梯 電梯 安全帽 悠遊卡 高跟鞋 猴子 大象 獅子 老虎 斑馬 河馬 犀牛 袋鼠 熊貓 企鵝 駱駝 狐狸 松鼠 兔子 刺蝟 蝙蝠 浣熊 柴犬 貓咪 倉鼠 水獺 海豚 鯨魚 鯊魚 章魚 螃蟹 龍蝦 水母 海星 海馬 烏龜 鱷魚 蜥蜴 青蛙 老鷹 孔雀 鴕鳥 鸚鵡 蚊子 蟑螂 螞蟻 蝴蝶 蜜蜂 蜘蛛 蝸牛 公雞 母雞 鴨子 天鵝 小豬 乳牛 綿羊 山羊 恐龍 猩猩 樹懶 金魚 無尾熊 長頸鹿 貓頭鷹 螢火蟲 眼鏡蛇 醫生 牙醫 警察 老師 校長 司機 機長 空姐 廚師 農夫 漁夫 工人 郵差 店員 保全 律師 法官 記者 主播 網紅 歌手 演員 導演 畫家 小丑 道士 和尚 新郎 新娘 孕婦 嬰兒 老人 小偷 海盜 忍者 殭屍 公主 王子 國王 皇后 巫婆 天使 惡魔 超人 舞者 媽祖 消防員 魔術師 太空人 吸血鬼 蜘蛛人 美人魚 啦啦隊 聖誕老人 捷運 高鐵 火車 公車 機車 滑板 警車 飛機 纜車 輪船 火箭 飛碟 醫院 學校 超商 夜市 市場 公園 泳池 海邊 溫泉 飯店 廟宇 教堂 墓地 車站 機場 廁所 腳踏車 計程車 救護車 垃圾車 直升機 熱氣球 電影院 動物園 摩天輪 雲霄飛車 籃球 棒球 足球 排球 羽球 網球 桌球 游泳 潛水 衝浪 划船 釣魚 跑步 跳高 跳遠 接力 舉重 拳擊 摔角 射箭 體操 瑜伽 溜冰 滑雪 爬山 露營 唱歌 跳舞 彈琴 吉他 打鼓 麻將 象棋 撲克 骰子 陀螺 扯鈴 跳繩 飛盤 風箏 拔河 相撲 跳水 騎馬 賽車 鬥牛 跳傘 保齡球 躲避球 伏地挺身 高空彈跳 刷牙 洗澡 洗頭 化妝 打呼 放屁 抓癢 撒嬌 吵架 求婚 接吻 擁抱 握手 鞠躬 敬禮 自拍 直播 追劇 購物 殺價 搶劫 開車 停車 塞車 迷路 減肥 失眠 宿醉 暈車 便秘 懷孕 生產 擲筊 拜拜 收驚 算命 拍照 點餐 結帳 排隊 搭訕 告白 分手 偷看 偷吃 打針 吃藥 洗碗 拖地 餵奶 爬樹 遛狗 撐傘 淋雨 抽筋 扭傷 骨折 發燒 咳嗽 蛀牙 近視 打嗝 發呆 跌倒 打掃 踩到屎 挖鼻孔 打噴嚏 打哈欠 敷面膜 打電動 滑手機 夾娃娃 刮刮樂 換尿布 流鼻血 打蚊子 抓蟑螂 吹泡泡 電鍋 冰箱 冷氣 電扇 電視 烤箱 熨斗 檯燈 手機 平板 筆電 鍵盤 滑鼠 耳機 喇叭 相機 插頭 電話 門鈴 洗衣機 吸塵器 微波爐 麥克風 遙控器 電蚊拍 太陽 月亮 星星 彩虹 閃電 打雷 颱風 地震 海嘯 下雨 下雪 冰雹 火山 瀑布 沙漠 森林 玫瑰 荷花 竹子 過年 紅包 鞭炮 舞龍 舞獅 燈籠 龍舟 中秋 聖誕 煙火 雪人 天燈 婚禮 生日 畢業 廟會 仙人掌 龍捲風 電音三太子 鉛筆 圓規 膠水 書包 課本 考卷 黑板 粉筆 罰站 舉手 睡覺 作弊 氣球 皇冠 寶劍 盾牌 弓箭 炸彈 磁鐵 沙漏 撲滿 發票 樂透 泡泡 鈔票 地圖 魔杖 望遠鏡'.split(' ');
+  const mime = () => plays().mime || {};
+  const mRound = m => m.r || 1, mTeam = m => m.tm === 'b' ? 'b' : 'a';
+  function mState(m){ if(!m.st) return 'idle'; const t = sNow() - m.st; return t < CD_MS ? 'cd' : m.en || t >= CD_MS + mMs(m) ? 'end' : 'run'; }
+  const mLeft = m => Math.max(0, CD_MS + mMs(m) - (sNow() - m.st));
+  const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const roundName = r => r <= 4 ? '第' + cn(r) + '回合' : '加碼' + (r > 5 ? cn(r - 4) : '') + '回合';
+  const mBank = () => [...new Set(BANK.concat((mime().extra || '').split(/[\s,，、]+/).filter(Boolean)))];
+  // 用種子洗牌：大家算出來同一副牌，k 是抽到第幾張
+  function qAt(seed, k){
+    const b = mBank(), a = b.map((_, i) => i);
+    let s = (seed >>> 0) || 1;
+    const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return b[a[k % a.length]];
+  }
+  function mTable(m){
+    const res = m.res || {}, last = Math.max(mRound(m), ...Object.keys(res).map(k => parseInt(k, 10) || 0));
+    const rows = [];
+    for(let r = 1; r <= last; r++){
+      const a = res[r + 'a'], b = res[r + 'b'];
+      if(a === undefined && b === undefined) continue;
+      const done = a !== undefined && b !== undefined;
+      rows.push('<li><span>' + roundName(r) + '</span><span class="' + (done && a > b ? 'w' : '') + '">' + esc(teamName('a')) + ' ' + (a === undefined ? '—' : a) + '</span><span>:</span><span class="' + (done && b > a ? 'w' : '') + '">' + (b === undefined ? '—' : b) + ' ' + esc(teamName('b')) + '</span></li>');
+    }
+    return rows.length ? '<ol class="mm-table">' + rows.join('') + '</ol>' : '';
+  }
+  const mimeHtml = () => '<div class="fc-page gt mm"><p class="mm-top"></p><div class="mm-main"></div></div>';
+  let mmView = '', mmLast = null;
+  function updateMime(){
+    const page = $focus.querySelector('.mm');
+    if(!page) return;
+    const m = mime(), st = mState(m), r = mRound(m), tm = mTeam(m), res = m.res || {};
+    const a = res[r + 'a'], b = res[r + 'b'], both = a !== undefined && b !== undefined;
+    // 第二隊時間到：先「時間到」停一下，再直接公布這回合誰贏
+    const other = tm === 'a' ? 'b' : 'a', mine = {...res, [r + tm]: m.n || 0};
+    const win = st === 'end' && res[r + other] !== undefined && sNow() - (m.en || m.st + CD_MS + mMs(m)) > 2500;
+    const sayWin = (x, y) => '<p class="mm-say">' + (x === y ? '平手！' : esc(teamName(x > y ? 'a' : 'b')) + ' 贏！') + '</p>';
+    const top = '<span>' + roundName(r) + '</span>' + ((st === 'idle' && both) || win ? '' : '<span class="mm-chip tm-' + tm + '">' + esc(teamName(tm)) + '</span>');   // 兩隊都比完就不標輪到誰
+    const $top = page.querySelector('.mm-top');
+    if($top.innerHTML !== top) $top.innerHTML = top;
+    const digit = st === 'cd' ? Math.ceil((CD_MS - (sNow() - m.st)) / 1000) : 0;
+    const key = win ? 'win:' + r + JSON.stringify(mine) : st === 'idle' ? 'idle:' + r + tm + JSON.stringify(res) + teamName('a') + teamName('b') : st === 'cd' ? 'cd:' + digit : st === 'run' ? 'run:' + m.cur + ':' + (m.n || 0) : 'end:' + (m.n || 0);
+    const main = page.querySelector('.mm-main'), was = mmView, prev = mmLast;
+    if(key !== mmView){
+      mmView = key;
+      main.innerHTML = win ? sayWin(mine[r + 'a'], mine[r + 'b']) + mTable({...m, res: mine}) : st === 'idle' ? (both ? sayWin(a, b) : '<p class="mm-say"><span class="mm-chip tm-' + tm + '">' + esc(teamName(tm)) + '</span></p><p class="mm-n">準備好了嗎？</p>') + mTable(m)
+        : st === 'cd' ? '<p class="mm-big">' + digit + '</p>'
+        : st === 'run' ? '<p class="mm-time"></p><p class="mm-q" style="--fit:' + fit(m.cur || '') + '">' + esc(m.cur || '') + '</p><p class="mm-n">答對 <b>' + (m.n || 0) + '</b></p>'
+        : '<p class="mm-say">時間到！</p><p class="mm-n">答對 <b>' + (m.n || 0) + '</b> 題</p>';
+    }
+    const sec = st === 'run' ? Math.ceil(mLeft(m) / 1000) : 0;
+    if(st === 'run'){ const el = main.querySelector('.mm-time'); el.textContent = clock(mLeft(m)); el.classList.toggle('hurry', sec <= 10); }
+    // 聲音：每台自己看狀態變化放（剛打開這頁的人不補放）
+    if(prev && !fcHold){
+      if(st === 'cd' && key !== was) Sfx.play('count');
+      else if(st === 'run' && prev.st !== 'run' && prev.st !== 'idle') Sfx.play('go');
+      else if(st === 'run' && prev.st === 'run'){
+        if((m.n || 0) > prev.n) Sfx.play('right', m.n - 1);
+        else if((m.p || 0) > prev.p) Sfx.play('pass');
+        if(sec !== prev.sec && sec <= 10 && sec > 0) Sfx.play('tick', sec <= 3);
+      }
+      else if(st === 'end' && prev.st === 'run') Sfx.play('timeup');
+      else if(win && !prev.win) Sfx.play('reveal');
+      else if(st === 'idle' && both && key !== was && prev.st !== 'idle' && !prev.win) Sfx.play('reveal');
+    }
+    mmLast = {st, n: m.n || 0, p: m.p || 0, sec, win};
+  }
+  const TOOLS = {rice: [riceHtml, updateRice], bottle: [bottleHtml, updateBottle], mime: [mimeHtml, updateMime]};
+  function fcClear(){ fcTimers.forEach(clearTimeout); fcTimers = []; rcShown = ''; btWho = null; btSpin = null; mmView = ''; mmLast = null; }
+  function gameHtml(f){ const g = GAME_BY[f.g]; return f.s && g.tool ? (g.id === 'rice' ? TOOLS[g.id][0]() : TOOLS[g.id][0]().replace(/<\/div>$/, ptsHtml(g) + '</div>')) : introHtml(g); }
+  function updateTool(f){ const g = GAME_BY[f.g]; if(g && f.s && g.tool) TOOLS[g.id][1](); }
+
+  // 主持人面板裡各遊戲的控制
+  function riceHost(){
+    const r = rice();
+    const inp = (k, label) => {
+      if(drafts['rc' + k] === undefined) drafts['rc' + k] = gram(r[k]) === null ? '' : String(r[k]);
+      return '<label class="fld"><span>' + label + '</span><input id="f-rc' + k + '" data-draft="rc' + k + '" data-rice="' + k + '" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="克"></label>';
+    };
+    return '<div class="gm"><h3>題目</h3><div class="grid2">' + inp('qa', esc(teamName('a')) + '要裝') + inp('qb', esc(teamName('b')) + '要裝') + '</div>'
+      + '<h3>秤到</h3><div class="grid2">' + inp('ma', esc(teamName('a')) + '秤到') + inp('mb', esc(teamName('b')) + '秤到') + '</div>'
+      + '<div class="acts">' + (r.open ? '<button class="btn" data-act="rcOpen" data-d="0">收起結果</button>' : '<button class="btn go" data-act="rcOpen" data-d="1">公布</button>') + askBtn('rcClear', '清空', '確定清空') + '</div></div>';
+  }
+  function bottleHost(){
+    const b = bottle();
+    if(drafts.items === undefined) drafts.items = bItems().join(' ');
+    return '<div class="gm"><h3>誰在推</h3><div class="picks">' + players().map(p => '<button type="button" class="btn" data-act="btWho" data-id="' + esc(p.id) + '" aria-pressed="' + (b.who === p.id) + '">' + face(p.id) + '<span>' + esc(p.n) + '</span></button>').join('') + '</div>'
+      + '<div class="acts"><button class="btn go big-go" data-act="btSpin">抽</button></div>'
+      + '<form data-form="btItems"><label class="fld fc-sub"><span>要推的東西 <span class="soft small">用空白隔開</span></span><input id="f-items" data-draft="items" maxlength="100" autocomplete="off"></label><div class="acts"><button class="btn">存</button></div></form></div>';
+  }
+  function mimeHost(){
+    const m = mime(), st = mState(m), r = mRound(m), tm = mTeam(m), busyNow = st === 'cd' || st === 'run';
+    if(drafts.bank === undefined) drafts.bank = m.extra || '';
+    let h = '<div class="gm"><h3>' + roundName(r) + '</h3><div class="seg">' + TEAMS.map(k => '<button class="btn tm-' + k + '" data-act="mmTeam" data-key="' + k + '" aria-pressed="' + (tm === k) + '"' + (busyNow ? ' disabled' : '') + '>' + esc(teamName(k)) + '</button>').join('') + '</div>';
+    h += '<div class="acts">' + askBtn('mmRoundRedo', '這回合重來', '確定重來') + askBtn('mmReset', '全部刷新', '確定全部刷新') + '</div>';
+    if(st === 'idle') h += '<div class="acts"><button class="btn go big-go" data-act="mmStart">開始 ' + clock(mMs(m)) + '</button></div>';
+    else if(st === 'end') h += '<div class="mm-host"><p class="t">時間到</p><p class="q">答對 ' + (m.n || 0) + ' 題</p></div><div class="acts">' + ((m.res || {})[r + (tm === 'a' ? 'b' : 'a')] !== undefined   // 兩隊都比完了：下一步是下一回合
+      ? '<button class="btn go" data-act="mmRound" data-d="1">' + (r >= 4 ? '加碼一回合' : '下一回合') + '</button>'
+      : '<button class="btn go" data-act="mmNext">好，換' + esc(teamName(tm === 'a' ? 'b' : 'a')) + '</button>') + askBtn('mmRedo', '這隊重來', '確定重來') + '</div>';
+    else h += '<div class="mm-host"><p class="t" id="mm-host-time">' + (st === 'cd' ? '準備' : clock(mLeft(m))) + '</p><p class="q">' + esc(m.cur || '') + '</p><p>答對 ' + (m.n || 0) + '・Pass ' + (m.p || 0) + '</p></div>'
+      + '<button class="btn go big-go" data-act="mmRight"' + (st === 'run' ? '' : ' disabled') + '>答對・下一題</button><div class="acts"><button class="btn" data-act="mmPass"' + (st === 'run' ? '' : ' disabled') + '>Pass</button>' + askBtn('mmEnd', '提早結束', '確定結束') + '</div>';
+    if(!busyNow){   // 時間選項放在狀態那串 if／else 後面，別插在中間把「時間到」那段接斷
+      if(drafts.mlen === undefined) drafts.mlen = '';
+      h += '<p class="fc-sub">時間</p><div class="picks len">' + LENS.map(v => '<button class="btn" data-act="mmLen" data-d="' + v + '" aria-pressed="' + (mMs(m) === v * 1000) + '">' + clock(v * 1000) + '</button>').join('') + '</div>'
+        + '<form class="inline" data-form="mmLen" style="margin-top:var(--space-xs)"><input id="f-mlen" data-draft="mlen" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="自訂秒數" aria-label="自訂秒數"><button class="btn">設定</button></form>';
+    }
+    return h + mTable(m) + '<div class="acts"><button class="btn" data-act="mmRound" data-d="-1"' + (r <= 1 || busyNow ? ' disabled' : '') + '>上一回合</button><button class="btn" data-act="mmRound" data-d="1"' + (busyNow ? ' disabled' : '') + '>' + (r >= 4 ? '加碼一回合' : '下一回合') + '</button></div>'
+      + '<form data-form="mmBank"><label class="fld fc-sub"><span>自己加題目 <span class="soft small">現在共 ' + mBank().length + ' 題</span></span><textarea id="f-bank" data-draft="bank" maxlength="3000" placeholder="用空白或換行隔開"></textarea></label><div class="acts"><button class="btn">存題目</button></div></form></div>';
+  }
+  const HOSTS = {rice: riceHost, bottle: bottleHost, mime: mimeHost};
+  const mimeTx = fn => save(() => runTransaction(ref(db, 'game/play/mime'), cur => fn(cur || {})));
+  // 時間到還沒記下答對數就換隊，先順手記好
+  const withRes = m => mState(m) === 'end' ? {...m, res: {...(m.res || {}), [mRound(m) + mTeam(m)]: m.n || 0}} : m;
+  const nextQ = m => { const k = (m.k === undefined ? -1 : m.k) + 1; return {k, cur: qAt(m.seed, k)}; };
+  let spunAt = 0;
+  Object.assign(act, {
+    fcGame(d){ const f = fcData(); return write({focus: {p: 'game', g: d.id, t: Date.now(), s: 0, x: (f && f.x) || '', l: f ? !!f.l : fcLine}}); },
+    fcStep: d => fcPatch({s: Number(d.d)}),
+    rcOpen: d => write({'play/rice/open': d.d === '1' ? true : null}),
+    btWho: d => write({'play/bottle/who': d.id}),
+    btSpin(){
+      if(Date.now() - spunAt < 2800){ toast('還在抽'); return; }
+      spunAt = Date.now();
+      return write({'play/bottle/t': sNow(), 'play/bottle/i': Math.floor(Math.random() * bItems().length)});
+    },
+    mmTeam: d => mimeTx(m => ['idle', 'end'].includes(mState(m)) ? {...withRes(m), tm: d.key, st: 0, en: null} : undefined),
+    mmStart: () => mimeTx(m => { if(mState(m) !== 'idle') return undefined; const seed = m.seed || 1 + Math.floor(Math.random() * 2e9); return {...m, seed, ...nextQ({...m, seed}), st: sNow(), en: null, n: 0, p: 0}; }),
+    mmRight: () => mimeTx(m => mState(m) === 'run' ? {...m, ...nextQ(m), n: (m.n || 0) + 1} : undefined),
+    mmPass: () => mimeTx(m => mState(m) === 'run' ? {...m, ...nextQ(m), p: (m.p || 0) + 1} : undefined),
+    mmNext: () => mimeTx(m => mState(m) === 'end' ? {...withRes(m), st: 0, en: null, tm: mTeam(m) === 'a' ? 'b' : 'a'} : undefined),
+    mmLen: d => mimeTx(m => ['idle', 'end'].includes(mState(m)) ? {...m, len: Number(d.d)} : undefined),
+    mmRound: d => mimeTx(m => ['idle', 'end'].includes(mState(m)) ? {...withRes(m), r: Math.max(1, mRound(m) + Number(d.d)), st: 0, en: null, tm: 'a'} : undefined)
+  });
+  WRITES.push('fcGame', 'fcStep', 'rcOpen', 'btWho', 'btSpin', 'mmTeam', 'mmStart', 'mmNext', 'mmRound', 'mmLen');
+  FAST.push('mmRight', 'mmPass');
+  Object.assign(sure, {
+    rcClear(){ ['qa', 'qb', 'ma', 'mb'].forEach(k => { delete drafts['rc' + k]; }); return write({'play/rice': null}, '已清空'); },
+    mmEnd: () => mimeTx(m => m.st && !m.en ? {...m, en: sNow()} : undefined),
+    mmRoundRedo: () => mimeTx(m => { const res = {...(m.res || {})}, r = mRound(m); delete res[r + 'a']; delete res[r + 'b']; return {...m, res, st: 0, en: null, tm: 'a'}; }),   // 這回合兩隊的成績都清掉，從第一隊重比
+    mmReset: () => mimeTx(m => { const keep = {}; if(m.extra) keep.extra = m.extra; if(m.len) keep.len = m.len; return keep; }),   // 回合、比數、題目順序全部重來；自己加的題目和時間留著
+    mmRedo: () => mimeTx(m => { const res = {...(m.res || {})}; delete res[mRound(m) + mTeam(m)]; return {...m, res, st: 0, en: null}; })
+  });
+  Object.assign(form, {
+    async btItems(){
+      const v = (drafts.items || '').split(/[\s,，、]+/).filter(Boolean).slice(0, 12);
+      if(v.length < 2){ toast('至少兩樣'); return false; }
+      if(v.join(' ').length > 100){ toast('太長了'); return false; }
+      await write({'play/bottle/items': v.join(' ')}, '已存');
+    },
+    async mmLen(){
+      const n = num(drafts.mlen);
+      if(!Number.isInteger(n) || n < 10 || n > 900){ toast('請輸入 10 到 900 秒'); return false; }
+      drafts.mlen = '';
+      await act.mmLen({d: n});
+    },
+    async mmBank(){ await write({'play/mime/extra': (drafts.bank || '').trim().slice(0, 3000)}, '已存題目'); }
+  });
+  // 秤重的克數：打完停 0.3 秒就送（題目會先出現在投影上，秤到的要按公布才出來）
+  let rcTimer = {};
+  $app.addEventListener('input', e => {
+    const k = e.target.dataset.rice;
+    if(!k) return;
+    clearTimeout(rcTimer[k]);
+    rcTimer[k] = setTimeout(() => {
+      const s = (drafts['rc' + k] || '').normalize('NFKC').trim(), n = Number(s);
+      if(s === '') write({['play/rice/' + k]: null});
+      else if(Number.isInteger(n) && n >= 0 && n <= 99999) write({['play/rice/' + k]: n});
+      else toast('請輸入克數');
+    }, 300);
+  });
+  // 比手畫腳的時鐘：投影每 0.2 秒更新；主持人那台時間到了把答對數記下來
+  let mmHost = '', mmSaving = false;
+  setInterval(() => {
+    if(!game) return;
+    const f = fcData();
+    if(!$focus.hidden && f && f.p === 'game' && f.s && f.g === 'mime') updateMime();
+    if(!admin) return;
+    const m = mime(), st = mState(m), el = document.getElementById('mm-host-time');
+    if(el && st === 'run') el.textContent = clock(mLeft(m));
+    if(st !== mmHost){ mmHost = st; if(tab === 'play') refresh(); }
+    const key = mRound(m) + mTeam(m);
+    if(st === 'end' && (m.res || {})[key] !== (m.n || 0) && !mmSaving && online){
+      mmSaving = true;
+      update(ref(db, 'game/play/mime/res'), {[key]: m.n || 0}).catch(e => console.error('mime res', e)).finally(() => { mmSaving = false; });
+    }
+  }, 200);
+
+  render();
+  onValue(ref(db, '.info/connected'), s => { online = s.val() === true; if(online) everOnline = true; refresh(); });
+  onValue(ref(db, 'game'), s => { game = s.val() || {}; window.gameReady = true; loadErr = false; fcSync(); preload(); track(); trackNames(); refresh(); autoParade(); renderFocus(); }, e => { console.error('read error', e); loadErr = true; window.gameReady = true; render(); });
+</script>
+</body>
+</html>

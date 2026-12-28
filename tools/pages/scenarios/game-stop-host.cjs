@@ -3,7 +3,10 @@ const { startGame, INVITE } = require('../room-setup.cjs');
 module.exports = async (w) => {
   const g = await startGame(w, 'stop', {
     hosts: { host: { token: INVITE, t: w.time, play: true } },
-    players: { p1: { n: '小安', o: 1, team: 't0', by: 'ann' }, p3: { n: '凱西', o: 3, team: 't0', by: 'host', av: 'lin' } },
+    players: {
+      p1: { n: '小安', o: 1, team: 't0', by: 'ann' },
+      p3: { n: '凱西', o: 3, team: 't0', by: 'host', av: 'lin' },
+    },
   });
   await g.host.act('stpStart');
   await g.host.tap('[data-tab=me]');

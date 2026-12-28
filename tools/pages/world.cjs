@@ -286,9 +286,10 @@ class Device {
   // 按一下（selector 或畫面上的字），等資料存好、畫面更新完
   async tap(target) {
     const css = /^[#.[]|^button|^label/.test(target);
-    await (css ? this.page.locator(target) : this.page.getByRole('button', { name: target, exact: true }))
-      .first()
-      .click();
+    const el = (css ? this.page.locator(target) : this.page.getByRole('button', { name: target, exact: true })).first();
+    // 「下一步」換成別的動作後半秒內不收（防連點），人不會按這麼快
+    if (await el.evaluate((b) => !!b.closest('.next'))) await this.world.tick(500);
+    await el.click();
     await this.world.tick(100);
   }
 

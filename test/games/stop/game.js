@@ -7,6 +7,7 @@ import {
   S,
   Sfx,
   askBtn,
+  capOnly,
   myPid,
   nameOf,
   player,
@@ -14,8 +15,14 @@ import {
   plays,
   refresh,
   sNow,
+  shape,
   sure,
+  team,
+  teamOf,
+  teamPlay,
+  teams,
   whilePlaying,
+  whyNot,
   write,
 } from '../../room/api.js';
 
@@ -77,46 +84,70 @@ function bigNum(s) {
   return vis === 'on' || (vis === '3' && el < 3000) ? String(Math.floor(el / 1000)) : '?';
 }
 
-const joinedCount = () => players().filter((p) => p.by).length;
+// 這一局能按的人：進房了；隊伍玩要有隊，只讓小隊長時要是小隊長
+const canHit = () =>
+  players().filter((p) => p.by && (!teamPlay() || (teamOf(p.id) && (!capOnly() || team(teamOf(p.id)).cap === p.id))));
+
+function withRank(list) {
+  list.forEach((r, i) => {
+    r.rank = i && r.d === list[i - 1].d ? list[i - 1].rank : i + 1;
+  });
+  return list;
+}
 
 function results(s) {
-  const hit = s.hit || {};
-  const list = Object.values(hit)
-    .filter((h) => player(h.p))
-    .map((h) => ({ p: h.p, ms: h.ms, d: Math.abs(h.ms - s.tg) }));
-  list.sort((a, b) => a.d - b.d);
-  let rank = 0;
-  let prev = -1;
-  list.forEach((r, i) => {
-    if (r.d !== prev) {
-      rank = i + 1;
-      prev = r.d;
-    }
-    r.rank = rank;
-  });
+  const list = withRank(
+    Object.values(s.hit || {})
+      .filter((h) => player(h.p))
+      .map((h) => ({ p: h.p, ms: h.ms, d: Math.abs(h.ms - s.tg) }))
+      .sort((a, b) => a.d - b.d),
+  );
   const pressed = new Set(list.map((r) => r.p));
-  const miss = players().filter((p) => p.by && !pressed.has(p.id));
-  return { list, miss };
+  const miss = canHit().filter((p) => !pressed.has(p.id));
+  // 隊伍成績＝隊裡最接近的那一個人
+  const ts = teamPlay()
+    ? withRank(
+        teams()
+          .map((t) => ({ ...list.find((r) => teamOf(r.p) === t.id), t }))
+          .filter((r) => r.p)
+          .sort((a, b) => a.d - b.d),
+      )
+    : [];
+  return { list, miss, ts };
 }
 
 const myHit = (s) => Object.values(s.hit || {}).find((h) => h.p === myPid());
 
-function resultHtml(s) {
-  const { list, miss } = results(s);
+const TV_ROWS = 5; // 電視放得下幾列；完整名單在手機上看
+
+function resultHtml(s, tv) {
+  const { list, miss, ts } = results(s);
   if (!list.length) return '<p class="soft" style="margin-top:var(--space-md)">沒有人按。</p>';
-  return `<ol class="stp-res">${list
-    .map(
-      (r) =>
-        `<li class="item${r.p === myPid() ? ' mine' : ''}${r.rank === 1 ? ' first' : ''}"><span class="rk">${
-          r.rank
-        }</span><span class="who"><b>${esc(nameOf(r.p))}</b><span class="soft small">${sec(r.ms)} 秒・差 ${sec(
-          r.d,
-        )}</span></span></li>`,
-    )
-    .join('')}</ol>${
-    miss.length
-      ? `<p class="soft small" style="margin-top:var(--space-sm)">沒按：${miss.map((p) => esc(p.n)).join('、')}</p>`
+  const row = (r, mine, name, by) =>
+    `<li class="item${mine ? ' mine' : ''}${r.rank === 1 ? ' first' : ''}"><span class="rk">${
+      r.rank
+    }</span><span class="who"><b>${name}</b><span class="soft small">${by}${sec(r.ms)} 秒・差 ${sec(
+      r.d,
+    )}</span></span></li>`;
+  const me = myPid();
+  const solo = tv ? list.slice(0, TV_ROWS) : list;
+  return `${
+    ts.length
+      ? `<div class="stp-set"><p class="sub">隊伍</p><ol class="stp-res">${ts
+          .map((r) =>
+            row(
+              r,
+              r.t.id === teamOf(me),
+              `<span class="chip tc${r.t.o}">${shape(r.t.o)}${esc(r.t.n)}</span>`,
+              `${esc(nameOf(r.p))}・`,
+            ),
+          )
+          .join('')}</ol></div>`
       : ''
+  }<div class="stp-set">${ts.length ? '<p class="sub">個人</p>' : ''}<ol class="stp-res">${solo
+    .map((r) => row(r, r.p === me, esc(nameOf(r.p)), ''))
+    .join('')}</ol></div>${
+    miss.length ? `<p class="soft small stp-miss">沒按：${miss.map((p) => esc(p.n)).join('、')}</p>` : ''
   }`;
 }
 
@@ -134,59 +165,65 @@ APPS.stop = {
       ).toFixed(1)}" r="2"/>`;
     })
     .join('')}`,
+  next() {
+    const p = stage(st());
+    return p === 'idle' || p === 'open'
+      ? { act: 'stpStart', label: p === 'open' ? '再一局' : '開始' }
+      : { act: 'stpOpen', label: '揭曉', disabled: p === 'cd' };
+  },
+  idle() {
+    return ['idle', 'open'].includes(stage(st()));
+  },
+  setup() {
+    const tg = S.drafts.stpTg && inRange(S.drafts.stpTg) ? S.drafts.stpTg : newTarget();
+    S.drafts.stpTg = tg;
+    const vis = S.drafts.stpVis || st().vis || '3';
+    const num = (k, label) =>
+      `<label class="fld"><span class="small">${label}</span><input data-draft="${
+        k
+      }" data-app="stop" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${label}"></label>`;
+    return `<p class="sub">${stage(st()) === 'open' ? '下一局' : '這一局'}</p><p class="stp-tg" style="margin-top:0">目標 <b class="stp-next">${sec(
+      tg,
+    )}</b> 秒</p><div class="acts" style="justify-content:center;margin-top:var(--space-xs)"><button class="btn sm" data-act="stpReroll">換一個秒數</button></div><p class="sub">秒數範圍</p><div class="grid2">${num(
+      'stpLo',
+      '最少（秒）',
+    )}${num('stpHi', '最多（秒）')}</div><p class="sub">數字</p><div class="seg">${Object.entries(VIS)
+      .map(
+        ([k, t]) => `<button class="btn sm" data-act="stpVis" data-d="${k}" aria-pressed="${vis === k}">${t}</button>`,
+      )
+      .join('')}</div>`;
+  },
+  result() {
+    const s = st();
+    if (stage(s) !== 'open') return null;
+    const { list, ts } = results(s);
+    const win = (teamPlay() ? ts : list).filter((r) => r.rank === 1);
+    return win.length
+      ? { key: `stop:${s.st}`, p: win.map((r) => r.p), t: win.flatMap((r) => (r.t ? r.t.id : [])) }
+      : null;
+  },
   host() {
     const s = st();
     const p = stage(s);
-    let h = '';
-    if (p === 'idle' || p === 'open') {
-      const tg = S.drafts.stpTg && inRange(S.drafts.stpTg) ? S.drafts.stpTg : newTarget();
-      S.drafts.stpTg = tg;
-      const vis = S.drafts.stpVis || s.vis || '3';
-      if (p === 'open') h += `<p class="stp-tg">目標 <b>${sec(s.tg)}</b> 秒</p>${resultHtml(s)}`;
-      h += `<p class="sub">${
-        p === 'open' ? '下一局' : '這一局'
-      }</p><p class="stp-tg" style="margin-top:0">目標 <b class="stp-next">${sec(
-        tg,
-      )}</b> 秒</p><div class="acts" style="justify-content:center;margin-top:var(--space-xs)"><button class="btn sm" data-act="stpReroll">換一個秒數</button></div>`;
-      const num = (k, label) =>
-        `<label class="fld"><span class="small">${label}</span><input data-draft="${
-          k
-        }" data-app="stop" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${label}"></label>`;
-      h += `<p class="sub">秒數範圍</p><div class="grid2">${num('stpLo', '最少（秒）')}${num(
-        'stpHi',
-        '最多（秒）',
-      )}</div>`;
-      h += `<p class="sub">數字</p><div class="seg">${Object.entries(VIS)
-        .map(
-          ([k, t]) =>
-            `<button class="btn sm" data-act="stpVis" data-d="${k}" aria-pressed="${vis === k}">${t}</button>`,
-        )
-        .join('')}</div>`;
-      h += `<div class="acts"><button class="btn go big-go" data-act="stpStart">${
-        p === 'open' ? '再一局' : '開始'
-      }</button></div>`;
-      return h;
-    }
-    const n = Object.keys(s.hit || {}).length;
-    h += `<p class="stp-tg">目標 <b>${sec(s.tg)}</b> 秒</p><p class="stp-n stp-live">${bigNum(s)}</p>`;
-    h += `<p class="turn" style="margin-top:0"><span class="stp-count">${n}</span> / ${joinedCount()} 人按了</p>`;
-    if (myPid() && p === 'run' && !myHit(s)) h += '<button class="btn go stp-btn" data-act="stpHit">停！</button>';
-    h += `<div class="acts"><button class="btn go" data-act="stpOpen">揭曉</button>${askBtn(
-      'stpStop',
-      '這局不算',
-      '確定不算',
-    )}</div>`;
-    return h;
+    if (p === 'idle') return '';
+    const tg = `<p class="stp-tg">目標 <b>${sec(s.tg)}</b> 秒</p>`;
+    if (p === 'open') return tg + resultHtml(s);
+    return `${tg}<p class="stp-n stp-live">${bigNum(s)}</p><p class="turn" style="margin-top:0"><span class="stp-count">${
+      Object.keys(s.hit || {}).length
+    }</span> / ${canHit().length} 人按了</p><div class="acts">${askBtn('stpStop', '這局不算', '確定不算')}</div>`;
   },
   phone() {
     const s = st();
     const p = stage(s);
     const mine = myHit(s);
-    if (p === 'idle') return '<p class="soft" style="margin-top:var(--space-md)">等主持人開始。</p>';
+    const no = whyNot();
+    if (p === 'idle')
+      return `<p class="soft" style="margin-top:var(--space-md)">${no ? esc(no) : '等主持人開始。'}</p>`;
     let h = `<p class="stp-tg">目標 <b>${sec(s.tg)}</b> 秒</p>`;
     if (p === 'open') return h + resultHtml(s);
     if (mine) return `${h}<p class="stp-n">${sec(mine.ms)}</p><p class="turn" style="margin-top:0">按了！等揭曉</p>`;
     h += `<p class="stp-n stp-live">${bigNum(s)}</p>`;
+    if (no) return `${h}<p class="turn" style="margin-top:0">${esc(no)}</p>`;
     if (p === 'late') return `${h}<p class="turn" style="margin-top:0">時間過了</p>`;
     return `${h}<button class="btn go stp-btn" data-act="stpHit"${p === 'run' ? '' : ' disabled'}>停！</button>`;
   },
@@ -212,12 +249,12 @@ APPS.stop = {
             ? '時間到'
             : p === 'cd'
               ? '準備'
-              : `${n} / ${joinedCount()} 人按了`;
-    const k = p === 'open' ? `open${JSON.stringify(s.hit || {})}` : '';
+              : `${n} / ${canHit().length} 人按了`;
+    const k = p === 'open' ? `open${teamPlay()}${JSON.stringify([s.hit || {}, players(), teams()])}` : '';
     const box = page.querySelector('.stp-box');
     if (box.dataset.k !== k) {
       box.dataset.k = k;
-      box.innerHTML = p === 'open' ? resultHtml(s) : '';
+      box.innerHTML = p === 'open' ? resultHtml(s, true) : '';
     }
     // 聲音：倒數每秒一聲、開始鈴聲、看得到數字時每秒一聲、有人按、揭曉
     const sk = `${p}|${num}|${n}`;
@@ -257,7 +294,7 @@ document.addEventListener('pointerdown', (e) => {
   const s = st();
   const t = sNow();
   const pid = myPid();
-  if (stage(s) !== 'run' || !pid || myHit(s)) return;
+  if (stage(s) !== 'run' || whyNot() || myHit(s)) return;
   e.preventDefault();
   b.disabled = true;
   b.textContent = '按了！';

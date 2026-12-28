@@ -27,6 +27,13 @@ export const S = {
   askedAt: 0,
   openRow: '', // 計分榜打開加分的那一列
   padNeg: false, // 加分鍵盤切到扣分
+  picked: [], // 一起加分選的：p:玩家、t:隊伍
+  scoreTo: '', // 沒在玩遊戲時，一起加分要給個人還是隊伍
+  pickedFor: '', // 已經幫主持人選過的那一局結果，不要重選
+  multi: false, // 計分榜的「一次加很多人」打開
+  barOpen: false, // 下場玩時，底部主持列的加分打開
+  setOpen: null, // 遊戲設定展開；null 是照進度自動
+  screenOn: false, // 這支手機當電視，已經點過開始
   inviteOpen: false, // 頂端「邀請」打開的玩家入口
   avOpen: false, // 選形象
   avSkip: false,

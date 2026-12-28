@@ -27,8 +27,8 @@ module.exports = async (w) => {
   await w.tick(2000);
   await w.snap('實體遊戲說明');
   await host.act('fcGo', { id: 'game' });
-  await host.act('row', { id: 'g:t:t0' });
-  await host.act('score', { d: 250 });
+  await host.act('pick', { id: 't:t0' });
+  await host.act('scoreMany', { d: 50 });
   await w.snap('實體遊戲加分');
   await w.tick(7000);
   await host.act('startGame', { id: 'l:ball' });

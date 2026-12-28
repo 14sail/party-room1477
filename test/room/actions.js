@@ -3,13 +3,13 @@ import { ref, set } from '../shared/firebase.js';
 import { db, newId, save, write } from './db.js';
 import { $, copyText, rand, shuffle, store, toast } from '../shared/util.js';
 import { S, params } from './state.js';
-import { TEAM_NAMES, num } from './look.js';
+import { TEAM_NAMES, num, signed } from './look.js';
+import { lastBatch, picked, whoText } from './scoring.js';
 import {
   cur,
   fc,
   gifts,
   info,
-  logs,
   members,
   myPid,
   nameOf,
@@ -22,7 +22,7 @@ import {
   teams,
 } from './data.js';
 
-import { clearPlay, curApp, curItem, itemOf, lineup } from './catalog.js';
+import { clearPlay, curApp, curItem, curTo, itemOf, lineup } from './catalog.js';
 import { enter } from './enter.js';
 import { render } from './render.js';
 import { renderFocus } from './focus.js';
@@ -96,8 +96,34 @@ export const act = {
     delete S.drafts.pad;
   },
   async score(d) {
-    await addScore(d.key, d.id, Number(d.d));
+    await addScore([`${d.key}:${d.id}`], Number(d.d));
     return false;
+  },
+  multi(d, b) {
+    S.multi = b.getAttribute('aria-expanded') !== 'true';
+  },
+  pick(d) {
+    S.picked = S.picked.includes(d.id) ? S.picked.filter((k) => k !== d.id) : S.picked.concat(d.id);
+  },
+  pickAll(d) {
+    const all = curTo() === 't' ? teams().map((t) => `t:${t.id}`) : players().map((p) => `p:${p.id}`);
+    S.picked = S.picked.filter((k) => k[0] !== curTo()).concat(d.d === '1' ? all : []);
+  },
+  async scoreMany(d) {
+    await addMany(Number(d.d));
+  },
+  async scoreTo(d) {
+    if (cur()) await write({ [`show/set/${cur().g}/to`]: d.d });
+    else S.scoreTo = d.d;
+  },
+  async setBy(d) {
+    if (cur()) await write({ [`show/set/${cur().g}/by`]: d.d });
+  },
+  barScore() {
+    S.barOpen = !S.barOpen;
+  },
+  setToggle(d, b) {
+    S.setOpen = b.getAttribute('aria-expanded') !== 'true';
   },
   padSign(d) {
     S.padNeg = d.d === '-1' ? `${d.key}:${d.id}` : '';
@@ -171,18 +197,22 @@ export const act = {
     const it = itemOf(d.id);
     if (!it) return;
     S.openRow = '';
+    S.picked = [];
+    S.pickedFor = '';
+    S.setOpen = null;
     // 開始只是換成這個遊戲；說明要主持人自己按「播放說明」。電視正在放上一個遊戲的說明或畫面就先退回計分榜
     const f = fc();
-    const w = { 'show/cur': { g: d.id, mode: it.modes[0], t: Date.now() } };
+    const w = { 'show/cur': { g: d.id, t: Date.now() } };
     // 換成另一個遊戲：那個遊戲上一次留下的進度一起清掉（同一個遊戲正在進行就不動）
     if (it.app && !(cur() && cur().g === d.id)) Object.assign(w, clearPlay(it.app));
     if (f && (f.p === 'intro' || f.p === 'game')) w.focus = { p: 'board', t: Date.now(), x: '', pull: !!f.pull };
     await write(w);
   },
   async setMode(d) {
-    await write({ 'show/cur/mode': d.id });
+    if (cur()) await write({ [`show/set/${cur().g}/mode`]: d.id });
   },
   async teamCount(d) {
+    if (midGame()) return;
     const n = Number(d.d);
     const w = {};
     const now = teams();
@@ -199,9 +229,14 @@ export const act = {
   },
   async setTeam(d) {
     const p = player(d.id);
-    await write({ [`players/${d.id}/team`]: p && p.team === d.key ? null : d.key });
+    const w = { [`players/${d.id}/team`]: p && p.team === d.key ? null : d.key };
+    teams().forEach((t) => {
+      if (t.cap === d.id) w[`teams/${t.id}/cap`] = null; // 換隊就不是原本那隊的小隊長了
+    });
+    await write(w);
   },
   async drawTeams() {
+    if (midGame()) return;
     const ts = teams();
     const list = shuffle(players().map((p) => p.id));
     const start = Math.floor(Math.random() * ts.length);
@@ -267,8 +302,8 @@ export const sure = {
     if (await write(w)) S.tab = 'setup';
   },
   async undo() {
-    const l = logs().slice(-1)[0];
-    if (l) await write({ [`log/${l.id}`]: null }, '已復原');
+    const l = lastBatch();
+    if (l.length) await write(Object.fromEntries(l.map((x) => [`log/${x.id}`, null])), '已復原');
   },
   async release(d) {
     await write({ [`players/${d.id}/by`]: null, [`players/${d.id}/av`]: null }, '已放開');
@@ -283,6 +318,9 @@ export const sure = {
   // 結束：這個遊戲的進度（題目、搶答、棋盤、結果）一起清掉，下次開是全新的；分數不動
   async endGame() {
     const it = curItem();
+    S.barOpen = false;
+    S.picked = [];
+    S.pickedFor = '';
     await write({
       ...(it && it.app ? clearPlay(it.app) : {}),
       'show/cur': null,
@@ -326,20 +364,17 @@ export const change = {
 
 export const form = {
   async score(f) {
-    let n = num(
-      String(S.drafts.pad || '')
-        .normalize('NFKC')
-        .replace(/[\s,，、_]/g, '')
-        .replace(/^[−–—]/, '-'),
-    );
-    if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 9999) {
-      toast('打 1 到 9999');
-      return false;
-    }
-    n = S.padNeg === `${f.dataset.key}:${f.dataset.id}` ? -Math.abs(n) : Math.abs(n);
+    const n = points(S.drafts.pad);
+    if (!n) return false;
+    const neg = S.padNeg === `${f.dataset.key}:${f.dataset.id}`;
     delete S.drafts.pad;
     S.padNeg = '';
-    await addScore(f.dataset.key, f.dataset.id, n);
+    await addScore([`${f.dataset.key}:${f.dataset.id}`], neg ? -Math.abs(n) : Math.abs(n));
+  },
+  async scoreMany() {
+    const n = points(S.drafts.many);
+    if (!n) return false;
+    if (await addMany(n)) delete S.drafts.many;
   },
   async addPlayer() {
     const names = (S.drafts.add || '')
@@ -440,16 +475,58 @@ export const form = {
   },
 };
 
-async function addScore(k, id, d) {
-  const g = cur() ? cur().g : '';
-  const entry = { to: id, k, d, at: Date.now() };
-  if (g) entry.g = g.slice(0, 40);
-  await write({ [`log/${newId('log')}`]: entry });
+// 玩到一半改隊數或重新分隊，玩法會跟著變、這一局的成績會對不上
+function midGame() {
+  const app = curApp();
+  if (!app || app.idle()) return false;
+  toast('先玩完這一局再分隊');
+  return true;
 }
 
-// 按了開始：接電視時電視一律切到遊戲畫面（不管原本在計分榜、QR 或說明）；沒電視時只把說明換成遊戲
+// 自訂分數：全形、逗號、各種負號都收；不對就提示並回 0
+function points(v) {
+  const n = num(
+    String(v || '')
+      .normalize('NFKC')
+      .replace(/[\s,，、_]/g, '')
+      .replace(/^[−–—]/, '-'),
+  );
+  if (Number.isInteger(n) && n !== 0 && Math.abs(n) <= 9999) return n;
+  toast('打 1 到 9999');
+  return 0;
+}
+
+// 一次加給好幾個（p:玩家、t:隊伍）：一起寫、時間相同，復原時也一起退
+function addScore(keys, d) {
+  const app = curApp();
+  const r = app && app.result ? app.result() : null;
+  const g = cur() ? cur().g : '';
+  const at = Date.now();
+  const w = r ? { [`show/set/${g}/paid`]: r.key } : {};
+  keys.forEach((k) => {
+    w[`log/${newId('log')}`] = { to: k.slice(2), k: k[0], d, at, ...(g ? { g: g.slice(0, 40) } : {}) };
+  });
+  return write(w);
+}
+
+async function addMany(d) {
+  const keys = picked();
+  if (!keys.length) {
+    toast('先選要加給誰');
+    return false;
+  }
+  const ok = await addScore(keys, d);
+  if (ok) {
+    toast(`${whoText(keys.map((k) => ({ k: k[0], to: k.slice(2) })))} ${signed(d)}`);
+    S.picked = [];
+    S.barOpen = false;
+  } else S.picked = keys;
+  return ok;
+}
+
+// 按了開始：接電視時電視一律切到遊戲畫面（不管原本在計分榜、QR 或說明）；沒電視時把說明或計分榜換成遊戲，不然會蓋住玩家手機
 export const introToGame = () => {
   const f = fc();
   if (info().tv) return f && f.p === 'game' ? null : act.fcGo({ id: 'game' });
-  return f && f.p === 'intro' ? write({ focus: { ...f, p: 'game', t: Date.now() } }) : null;
+  return f && (f.p === 'intro' || f.p === 'board') ? write({ focus: { ...f, p: 'game', t: Date.now() } }) : null;
 };

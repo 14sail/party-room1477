@@ -7,18 +7,25 @@ import { qrSvg } from '../shared/qr.js';
 import { Sfx } from './sound.js';
 import { S } from './state.js';
 import { cur, fc, hasTeams, info, myPid, playerUrl, players, ranked, rankedTeams, role, team, teams } from './data.js';
-import { curApp, curItem, curMode } from './catalog.js';
+import { curApp, curItem, curMode, isScreen } from './catalog.js';
 import { giftFocus } from './gift.js';
 import { drawFocus } from './draw.js';
 
 let fcShown = '';
 let fcUpd = null;
 
+// 玩家手機有自己的遊戲畫面，投影就不蓋住：手機遊戲、接電視時的狀態頁、借手機當電視的遊戲
+const ownView = () => {
+  const a = curApp();
+  return !!a && (!!a.phone || (info().tv ? !!a.watch : !!a.screen));
+};
+
 function focusMode() {
   if (!S.room || S.phase !== 'in') return '';
   const f = fc();
   const r = role();
   if (r === 'tv') return f ? 'show' : 'idle';
+  if (isScreen()) return 'screen'; // 沒電視，借這支手機當電視：一直放遊戲畫面
   if (!f) return '';
   if (r === 'host') return S.preview ? 'show' : '';
   if (
@@ -26,7 +33,7 @@ function focusMode() {
     myPid() &&
     (f.pull || !info().tv) &&
     String(f.t) !== S.leftFocus &&
-    !(f.p === 'game' && curApp() && curApp().phone)
+    !(f.p === 'game' && ownView())
   )
     return 'show'; // 要用手機操作的遊戲不蓋住，玩家直接在遊戲分頁玩
   return '';
@@ -62,8 +69,16 @@ export function renderFocus() {
     }
     return;
   }
-  let f = m === 'idle' ? { p: 'qr', t: 0 } : fc();
-  if (S.peek && f.p !== 'board' && f.p !== 'draw') f = { p: 'board', t: 'peek' }; // 分隊動畫不打斷
+  // 沒投影：有人進來了就放排行榜，還沒有人就放入場 QR
+  let f =
+    m === 'idle'
+      ? { p: players().some((p) => p.by && !((S.room.hosts || {})[p.by] || {}).play) ? 'board' : 'qr', t: 0 }
+      : m === 'screen'
+        ? { p: 'game', t: 'screen' }
+        : fc();
+  // 分隊動畫不打斷；下一題已經開始也不看了，不然蓋住倒數和題目
+  const busy = f.p === 'game' && curApp() && curApp().idle && !curApp().idle();
+  if (S.peek && !busy && f.p !== 'board' && f.p !== 'draw') f = { p: 'board', t: 'peek' };
   const k = focusKey(f) + (role() === 'tv' ? '' : ':x');
   if (k !== fcShown) {
     const back = fcShown.startsWith('board:peek'); // 從計分榜跳回來，不要再放一次開場音效
@@ -76,7 +91,9 @@ export function renderFocus() {
       BARS +
       built.html +
       BARS +
-      (role() === 'tv' ? '' : `<button class="btn fc-close" data-fc="close" aria-label="離開">${ICON.x}</button>`);
+      (role() === 'tv' || m === 'screen'
+        ? ''
+        : `<button class="btn fc-close" data-fc="close" aria-label="離開">${ICON.x}</button>`);
     fcUpd = built.update || null;
     $focus.hidden = false;
     if (role() !== 'tv') $focus.focus({ preventScroll: true });

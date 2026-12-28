@@ -7,6 +7,7 @@
 .dg-form{ margin-top:var(--space-md); }
 .dg-form input{ font-size:var(--text-xl); }
 .dg-res{ margin-top:var(--space-md); }
+.dg-res .shape{ flex:none; width:1.5em; height:1.5em; }
 .dg-res .item.ok .tag{ background:var(--color-crt-g); color:var(--color-accent-ink); border-color:var(--color-crt-g); }
 .dg-ans{ margin-top:var(--space-sm); text-align:center; font-weight:700; font-size:var(--text-lg); }
 .dg-ans b{ color:var(--color-accent-2); }
@@ -18,11 +19,17 @@
 .fc-dg .dg-mid.num{ font-family:var(--font-figure); font-size:min(34vw,40vh); line-height:1; }
 .fc-dg .dg-mid:empty,.fc-dg .stp-sub:empty{ display:none; }
 .fc-dg .stp-sub{ font-size:min(5vw,6vh); font-weight:900; color:var(--color-ink-2); }
-.fc-dg .dg-box{ width:min(92vw,1000px); font-size:min(3.4vw,4.2vh); }
+.fc-dg .dg-box{ width:min(92vw,1200px); font-size:min(4vw,5vh); }
 .fc-dg .dg-dots{ width:min(70vw,90vh); gap:1vh; margin:0 auto; }
 .fc-dg .dg-res .item{ padding:.4em .6em; }
 .fc-dg .dg-res .who{ text-align:left; }
-.fc-dg .dg-res .soft.small{ font-size:.8em; }
+/* 三個以上排兩欄；人很多時電視只列前六個和答對的 */
+@media (orientation:landscape){ .fc-dg .dg-res:has(li:nth-child(3)){ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 3vw; } }
+.fc-dg .dg-res li:nth-child(n+7):not(.ok){ display:none; }
+.fc-dg .dg-res .soft.small{ font-size:.85em; color:var(--color-ink-2); }
 .fc-dg .dg-ans{ font-size:1.4em; }
-.fc-dg .dg-all{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.4vh 2vw; text-align:left; font-size:1.5em; }
+.fc-dg .dg-all{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.4vh 2vw; text-align:left; font-size:1.26em; }
 .fc-dg .dg-res .tag{ font-size:.85em; padding:.15em .7em; }
+/* 答案很長時收成一行，題號和最後一列才不會被擠出電視 */
+.fc-dg .dg-res .who{ min-width:0; }
+.fc-dg .dg-res .who .soft{ display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

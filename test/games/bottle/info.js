@@ -3,6 +3,6 @@ export default {
   id: 'bottle',
   name: '瓶步青雲',
   aid: '拉霸抽', // 實體遊戲，附這些輔助畫面
-  modes: ['solo'],
+  modes: ['solo', 'team'],
   lines: ['抽出你要推的東西', '在大長桌上用力一推', '停在哪一格，就拿那一格的分數', '也可能扣分，小心發力！'],
 };

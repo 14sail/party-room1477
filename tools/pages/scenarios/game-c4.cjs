@@ -18,13 +18,10 @@ module.exports = async (w) => {
   await g.ann.tap('.c4 i:nth-child(1)'); // 直接點棋盤那一行也可以
   await g.tv.sees('小安 贏了');
   await w.snap('贏了');
+  await g.host.act('setToggle');
   await g.host.act('setMode', { id: 'team' });
   await g.host.choose('[data-draft=c4a]', 't1');
   await g.host.choose('[data-draft=c4b]', 't0');
-  await g.host.act('c4How', { d: 'cap' });
-  await g.host.act('c4Start');
-  await g.host.sees('兩隊都要先指定小隊長');
-  await g.host.act('c4How', { d: 'turn' });
   await g.host.act('c4Start');
   await g.bob.act('c4Drop', { d: 3 });
   await g.host.act('c4Drop', { d: 3 });

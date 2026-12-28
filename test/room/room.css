@@ -100,10 +100,70 @@ button.line{ cursor:pointer; }
 .lineup .item.cur{ background:var(--color-paper-3); box-shadow:inset 4px 0 0 var(--color-accent); padding-left:var(--space-sm); }
 .ord{ display:flex; gap:var(--space-xs); }
 .ord .btn{ min-width:44px; padding:0; }
-.gm{ margin-top:var(--space-md); padding:var(--space-md); border:var(--bar) solid var(--color-accent); border-radius:var(--radius); background:var(--color-paper-2); }
+.gm{ margin-inline:calc(-1 * var(--space-md)); padding:var(--space-sm) var(--space-md) var(--space-md); border-block:var(--bar) solid var(--color-accent); background:var(--color-paper-2); }
+#app > .play-me + .gm{ margin-top:0; }
+.gm:first-child{ margin-top:calc(-1 * var(--space-lg)); border-top:0; }
 .gm > h2{ font-size:var(--text-xl); }
+/* 次要的按鈕：不框起來，才不會跟下一步搶 */
+.gm-tools{ display:flex; flex-wrap:wrap; gap:0 var(--space-xs); margin-inline:-8px; }
+.gm-tools .btn{ min-height:44px; padding-inline:8px; border-color:transparent; color:var(--color-ink-2); font-size:var(--text-sm); }
+.gm-tools .btn[aria-pressed=true]{ background:transparent; border-color:transparent; color:var(--color-accent-2); }
+.gm-tools .btn.warn{ border-color:var(--color-error); color:var(--color-error); }
+.gm-tools .btn:last-child{ margin-left:auto; }
 .tvbtns{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-xs); }
 .tvbtns .btn{ padding-inline:4px; white-space:normal; }
+/* 下一步：主持人畫面上最大的一顆，狀態再長也一直貼在畫面底部 */
+.next{ display:flex; gap:var(--space-xs); margin-top:var(--space-md); }
+.next .btn{ flex:0 1 auto; min-width:33%; white-space:normal; overflow-wrap:anywhere; line-height:1.15; }
+.next .go{ flex:1 1 50%; }
+.next.big{ position:sticky; z-index:2; bottom:0; margin-inline:calc(-1 * var(--space-md)); padding:var(--space-xs) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom)); background:var(--color-paper-2); box-shadow:0 -8px 12px var(--color-paper-2); }
+.next.big .btn{ min-height:80px; font-size:var(--text-xl); }
+.gm :is(input,textarea,select){ scroll-margin-bottom:120px; }
+/* 一起加分 */
+.score-panel{ display:grid; gap:var(--space-sm); }
+.score-panel .picks{ margin-top:0; }
+.score-panel .picks .btn{ font-size:var(--text-md); line-height:1.2; }
+/* 人多就排密一點，名單和分數才能同時看到 */
+.score-panel .picks:has(.btn:nth-child(10)){ grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); }
+.score-panel .picks:has(.btn:nth-child(10)) .btn{ min-height:44px; padding:2px; font-size:var(--text-sm); }
+/* 給個人／給隊伍長得像分頁，才不會跟下面選中的名字混在一起 */
+.score-to{ display:flex; border-bottom:1px solid var(--color-rule); }
+.score-to .btn{ flex:1; border:0; border-bottom:4px solid transparent; border-radius:0; color:var(--color-ink-2); }
+.score-to .btn[aria-pressed=true]{ background:transparent; border-color:var(--color-accent-2); color:var(--color-accent-2); }
+.score-panel .pad{ padding:0; }
+.score-panel .pad .btn{ min-height:52px; }
+.score-panel .plus{ border-color:var(--color-accent-2); color:var(--color-accent-2); }
+.score-panel form .btn{ flex:none; padding-inline:var(--space-md); }
+.pick-bar{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); }
+.game-set{ margin-top:var(--space-md); border-top:1px solid var(--color-rule); }
+.game-set .sub{ margin-top:var(--space-md); }
+.game-set .lib-head .soft{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* 主持人也下場玩：底部主持列 */
+.host-bar{ position:fixed; z-index:var(--z-stick); left:0; right:0; bottom:0; padding:var(--space-xs) 0 calc(var(--space-xs) + env(safe-area-inset-bottom)); background:var(--color-paper-2); border-top:var(--bar) solid var(--color-accent); }
+.host-bar.open{ box-shadow:0 -8px 32px var(--color-shade); }
+/* 只有名單和分數會捲，「收起」一直看得到 */
+.host-bar.open .score-panel{ max-height:calc(82vh - 80px); overflow-y:auto; overscroll-behavior:contain; }
+/* 手機遊戲打字作答時先讓開，不擋輸入框 */
+body:has(#app > section input:focus) .host-bar{ display:none; }
+.host-row{ display:flex; align-items:center; justify-content:flex-end; gap:var(--space-xs); }
+.host-row .next{ flex:1; margin:0; min-width:0; }
+.host-row .btn{ min-height:48px; padding-inline:var(--space-sm); }
+.host-row .next .btn{ padding-inline:4px; }
+.host-bar.open .host-row{ margin-top:var(--space-sm); }
+body.has-bar #app{ padding-block:var(--space-sm) calc(120px + env(safe-area-inset-bottom)); }
+/* 主持人的頁首（有「邀請」）縮小，把高度留給遊戲；每個分頁都一樣高，換分頁才不會跳 */
+.mast:has(.invite:not([hidden])) .wrap{ padding-block:var(--space-xs); }
+.mast:has(.invite:not([hidden])) h1{ font-size:var(--text-lg); line-height:1.3; }
+.mast:has(.invite:not([hidden])) .me{ margin-top:0; }
+body.has-bar .game-title .art{ height:36px; }
+body:is(.has-bar,:has(.next.big)) .toast{ bottom:calc(112px + env(safe-area-inset-bottom)); }
+@media (max-height:480px){
+  body.has-bar .mast,body.has-bar .game-title{ display:none; }
+  .host-bar .score-panel{ grid-template:auto auto 1fr / repeat(2,minmax(0,1fr)); }
+  .host-bar .score-panel > *{ grid-column:2; }
+  .host-bar .score-panel .picks{ grid-column:1; grid-row:1 / 4; align-content:start; }
+  .next.big .btn{ min-height:56px; }
+}
 body.casting::after{ content:''; position:fixed; inset:0; z-index:calc(var(--z-toast) + 2); border:6px solid var(--color-crt-b); pointer-events:none; }
 /* 禮物 */
 .quote{ font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); line-height:1.4; overflow-wrap:anywhere; white-space:pre-line; }
@@ -124,9 +184,10 @@ body.casting::after{ content:''; position:fixed; inset:0; z-index:calc(var(--z-t
 }
 /* 按下回饋放最後（SPEC 第 3 節） */
 button.btn:active:not(:disabled),button.btn.go:active:not(:disabled){ background:var(--color-accent-2); color:var(--color-accent-ink); }
-button.line:active,button.tcard:active{ background:var(--color-paper-3); }
+button.btn[aria-pressed=true]:active:not(:disabled){ background:var(--color-paper-3); color:var(--color-ink); }
+button.line:active,button.tcard:active,button.lib-head:active{ background:var(--color-paper-3); }
 @media (min-width:700px){
   :root{ --text-title:3.5rem; --text-score:3.25rem; }
   .names{ grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
-@media (max-width:359px){ .picks{ grid-template-columns:repeat(2,minmax(0,1fr)); } .tvbtns{ grid-template-columns:repeat(2,minmax(0,1fr)); } .board .score{ font-size:1.75rem; } .name{ font-size:var(--text-lg); } }
+@media (max-width:359px){ .picks{ grid-template-columns:repeat(2,minmax(0,1fr)); } .host-row .btn{ padding-inline:var(--space-xs); } .host-row .next .btn{ font-size:var(--text-sm); } .tvbtns{ grid-template-columns:repeat(2,minmax(0,1fr)); } .board .score{ font-size:1.75rem; } .name{ font-size:var(--text-lg); } }

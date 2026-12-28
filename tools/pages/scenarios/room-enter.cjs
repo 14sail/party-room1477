@@ -58,7 +58,13 @@ module.exports = async (w) => {
   await tv.act('beTv');
   await w.snap('觀賽前要點一下');
   await tv.tap('.tv-gate');
+  await tv.sees('計分榜', '阿寶'); // 沒投影：有人進來就放排行榜
+  await host.tap('[data-tab=game]');
+  await host.act('fcGo', { id: 'qr' });
   await tv.sees('掃描加入', '1 / 3 人到了');
+  await host.act('fcEnd');
+  await tv.sees('計分榜');
+  await host.tap('[data-tab=setup]');
   await w.snap('電視待機');
   await tv.page.keyboard.press('Escape');
   await w.tick(100);

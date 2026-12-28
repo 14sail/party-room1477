@@ -6,8 +6,9 @@ import {
   S,
   Sfx,
   askBtn,
-  curMode,
-  fc,
+  capOnly,
+  hostPlays,
+  info,
   members,
   myPid,
   nameOf,
@@ -19,8 +20,10 @@ import {
   sure,
   team,
   teamName,
+  teamPlay,
   teams,
   tx,
+  whyNot,
   write,
 } from '../../room/api.js';
 
@@ -36,16 +39,16 @@ const sides = (c) => (c.sides ? [c.sides[0], c.sides[1]] : []);
 function moverOf(c, s) {
   const side = sides(c)[s];
   if (!side) return '';
-  if (side.k === 'p') return side.id;
+  if (side.k === 'p') return player(side.id) ? side.id : '';
   const t = team(side.id);
   const list = members(side.id);
-  if (c.how === 'cap' && t && t.cap) return t.cap;
+  if (c.how === 'cap' && t && list.some((p) => p.id === t.cap)) return t.cap;
   return list.length ? list[((c.rot || [0, 0])[s] || 0) % list.length].id : '';
 }
 
 const sideName = (c, s) => {
   const side = sides(c)[s];
-  return !side ? '' : side.k === 'p' ? nameOf(side.id) : teamName(side.id);
+  return !side ? '' : (side.k === 'p' ? nameOf(side.id) : teamName(side.id)) || '已離開';
 };
 
 function winLine(b, i) {
@@ -93,10 +96,34 @@ function status(c) {
   const side = sides(c)[c.turn || 0];
   return `<span class="disc s${c.turn || 0}"></span> 輪到 ${esc(
     nameOf(m) || sideName(c, c.turn || 0),
-  )}${side && side.k === 't' ? `（${esc(teamName(side.id))}）` : ''}`;
+  )}${side && side.k === 't' ? `（${esc(sideName(c, c.turn || 0))}）` : ''}`;
 }
 
-const myTurn = (c) => !!c.b && !c.win && moverOf(c, c.turn || 0) && moverOf(c, c.turn || 0) === myPid();
+const myTurn = (c) => !!c.b && !c.win && !!moverOf(c, c.turn || 0) && moverOf(c, c.turn || 0) === myPid();
+// 主持人可以代下；自己也下場玩的話，只能幫沒有手機的人下
+const canDrop = (c) =>
+  !!c.b &&
+  !c.win &&
+  (myTurn(c) || (role() === 'host' && (!hostPlays() || !(player(moverOf(c, c.turn || 0)) || {}).by)));
+
+const helpText = (c) => {
+  const m = moverOf(c, c.turn || 0);
+  if (m && player(m).by) return `等 ${esc(nameOf(m))} 的手機下`;
+  return m ? `${esc(nameOf(m))} 還沒選名字，你幫忙下` : '這邊沒有人，你幫忙下';
+};
+
+// 選好的兩邊。沒選過就用上一局的；隊伍玩而且剛好兩隊就是這兩隊
+function pair() {
+  const isTeam = teamPlay();
+  const ids = (isTeam ? teams() : players()).map((x) => x.id);
+  const last = sides(st());
+  return ['c4a', 'c4b'].map((k, i) => {
+    const old = last[i] && last[i].k === (isTeam ? 't' : 'p') ? last[i].id : '';
+    const id = [S.drafts[k], old, isTeam && ids.length === 2 ? ids[i] : ''].find((x) => ids.includes(x)) || '';
+    S.drafts[k] = id;
+    return id;
+  });
+}
 
 const colBtns = (c, can) =>
   `<div class="c4cols">${Array.from(
@@ -106,60 +133,67 @@ const colBtns = (c, can) =>
         can && (c.b || '')[i] === '0' ? '' : ' disabled'
       }>${ICON.down}</button>`,
   ).join('')}</div>`;
+// 規則只讓 who 那台下棋。輪到的人後來才選名字、換了小隊長或被刪掉時，主持人那台補寫，不然他按了沒反應
+let synced = '';
+function syncWho() {
+  const c = st();
+  if (role() !== 'host' || !c.b || c.win || !S.online || info().open === false) return;
+  const by = (player(moverOf(c, c.turn || 0)) || {}).by || '';
+  const k = `${c.t}:${c.b}:${by}`;
+  if (by === (c.who || '') || k === synced) return;
+  synced = k;
+  write({ 'play/c4/who': by });
+}
 let lastSeen = null;
 APPS.c4 = {
   ...about,
+  go: ['c4Start'], // 按了這些，電視就切到遊戲畫面
   art: '<rect x="18" y="26" width="84" height="56" rx="6"/><path class="dot" d="M39 30v48M60 30v48M81 30v48"/><circle class="fa" cx="29" cy="72" r="7"/><circle class="f2" cx="50" cy="72" r="7"/><circle class="fa" cx="50" cy="55" r="7"/><circle class="f2 drop" cx="71" cy="72" r="7"/><circle class="fa drop" style="--d:3" cx="92" cy="72" r="7"/><path class="a2 bob" d="M71 6v10m-5-5l5 5 5-5"/>',
-  host(mode) {
+  idle() {
+    return !st().b || !!st().win;
+  },
+  next() {
+    return this.idle() ? { act: 'c4Start', label: st().b ? '再一局' : '開始' } : null;
+  },
+  result() {
     const c = st();
-    const s0 = S.drafts.c4a;
-    const s1 = S.drafts.c4b;
-    const isTeam = mode === 'team';
-    let h = '';
-    if (isTeam && teams().length < 2)
-      return '<p class="banner info" style="margin-top:var(--space-md)">要先分隊（設定 → 隊伍）。</p>';
-    const opts = isTeam ? teams().map((t) => [t.id, t.n]) : players().map((p) => [p.id, p.n]);
-    const pick = (k, v) =>
-      `<select data-draft="${k}" aria-label="${k === 'c4a' ? '先手' : '後手'}"><option value="">${
-        k === 'c4a' ? '先手' : '後手'
-      }</option>${opts
-        .map(([id, n]) => `<option value="${esc(id)}"${v === id ? ' selected' : ''}>${esc(n)}</option>`)
+    if (!c.win || c.win === 'd') return null;
+    const side = sides(c)[Number(c.win)];
+    return side.k === 'p' ? { key: c.t, p: [side.id] } : { key: c.t, p: c.by ? [c.by] : [], t: [side.id] };
+  },
+  setup() {
+    const v = pair();
+    const opts = teamPlay() ? teams() : players();
+    const pick = (k, label, now) =>
+      `<select data-draft="${k}" aria-label="${label}"><option value="">${label}</option>${opts
+        .map((x) => `<option value="${esc(x.id)}"${now === x.id ? ' selected' : ''}>${esc(x.n)}</option>`)
         .join('')}</select>`;
-    if (!c.b || c.win) {
-      h += `<p class="sub">誰對誰</p><div class="grid2">${pick('c4a', s0)}${pick('c4b', s1)}</div>`;
-      if (isTeam)
-        h += `<p class="sub">誰來下</p><div class="seg"><button class="btn sm" data-act="c4How" data-d="turn" aria-pressed="${
-          S.drafts.c4how !== 'cap'
-        }">隊員輪流</button><button class="btn sm" data-act="c4How" data-d="cap" aria-pressed="${
-          S.drafts.c4how === 'cap'
-        }">只讓小隊長</button></div>`;
-      h += `<div class="acts"><button class="btn go big-go" data-act="c4Start">${
-        c.win ? '再一局' : '開始'
-      }</button></div>`;
-    }
-    if (c.b) {
-      h += `<p class="turn" style="margin-top:var(--space-md)">${status(c)}</p>`;
-      const m = moverOf(c, c.turn || 0);
-      if (!c.win)
-        h += `<p class="soft small" style="text-align:center">${
-          m && player(m) && player(m).by
-            ? `等 ${esc(nameOf(m))} 的手機下`
-            : m
-              ? `${esc(nameOf(m))} 還沒選名字，你幫忙下`
-              : '這邊沒有人，你幫忙下'
-        }</p>`;
-      h += `<div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, true))}</div>`;
-      if (!c.win) h += `<div class="acts">${askBtn('c4Stop', '這局不算', '確定不算')}</div>`;
-    }
-    return h;
+    return `<p class="sub">誰對誰</p><div class="grid2">${pick('c4a', '先手', v[0])}${pick('c4b', '後手', v[1])}</div>`;
+  },
+  host() {
+    const c = st();
+    if (!c.b) return '';
+    const mine = myTurn(c);
+    return `<p class="turn${mine ? ' me' : ''}" style="margin-top:var(--space-md)">${status(c)}</p>${
+      c.win ? '' : `<p class="soft small" style="text-align:center">${mine ? '輪到你了！' : helpText(c)}</p>`
+    }<div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, canDrop(c)))}</div>${
+      c.win ? '' : `<div class="acts">${askBtn('c4Stop', '這局不算', '確定不算')}</div>`
+    }`;
   },
   phone() {
     const c = st();
-    if (!c.b) return '<p class="soft" style="margin-top:var(--space-md)">等主持人開局。</p>';
     const mine = myTurn(c);
+    const can = canDrop(c);
+    const why = c.win ? '' : whyNot();
+    const note = mine ? '' : can ? helpText(c) : esc(why);
+    const noteHtml = note ? `<p class="soft small" style="text-align:center">${note}</p>` : '';
+    if (!c.b)
+      return `<p class="soft" style="margin-top:var(--space-md)">${
+        role() === 'host' ? '先到「主持」選誰對誰。' : '等主持人開局。'
+      }</p>${noteHtml}`;
     return `<p class="turn${mine ? ' me' : ''}">${
       mine ? `<span class="disc s${c.turn || 0}"></span> 輪到你了！` : status(c)
-    }</p><div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, mine))}</div>`;
+    }</p>${noteHtml}<div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, can))}</div>`;
   },
   tv() {
     lastSeen = null;
@@ -188,6 +222,7 @@ APPS.c4 = {
   sound() {},
   // 棋子用兩邊自己的顏色：隊伍用隊色，人對人用紅黃
   onRoom() {
+    syncWho();
     const TC = ['var(--color-crt-r)', 'var(--color-crt-b)', 'var(--color-crt-g)', 'var(--color-accent-2)'];
     const sds = sides(st());
     [0, 1].forEach((s) => {
@@ -210,15 +245,9 @@ document.addEventListener('click', (e) => {
   if (btn) btn.click();
 });
 
-APP_ACT.c4How = (d) => {
-  S.drafts.c4how = d.d;
-};
-
 APP_ACT.c4Start = () => {
-  const a = S.drafts.c4a;
-  const b = S.drafts.c4b;
-  const mode = curMode();
-  const k = mode === 'team' ? 't' : 'p';
+  const [a, b] = pair();
+  const k = teamPlay() ? 't' : 'p';
   if (!a || !b) {
     toast('先選誰對誰');
     return false;
@@ -229,22 +258,15 @@ APP_ACT.c4Start = () => {
   }
   const c = {
     sides: { 0: { k, id: a }, 1: { k, id: b } },
-    how: k === 't' && S.drafts.c4how === 'cap' ? 'cap' : 'turn',
+    how: capOnly() ? 'cap' : 'turn', // 開始那一刻定下來，中途不變
     b: '0'.repeat(42),
     turn: 0,
     rot: { 0: 0, 1: 0 },
     t: sNow(),
   };
-  if (c.how === 'cap' && (!team(a).cap || !team(b).cap)) {
-    toast('兩隊都要先指定小隊長');
-    return false;
-  }
   const m = moverOf(c, 0);
   c.who = (player(m) || {}).by || '';
-  return write({
-    'play/c4': c,
-    focus: fc() && (fc().p === 'game' || fc().p === 'intro') ? { ...fc(), p: 'game', t: Date.now(), pull: true } : fc(),
-  });
+  return write({ 'play/c4': c });
 };
 
 APP_ACT.c4Drop = (d) => {
@@ -253,7 +275,7 @@ APP_ACT.c4Drop = (d) => {
     if (!c.b || c.win) return undefined;
     const s = c.turn || 0;
     const mover = moverOf(c, s);
-    if (role() !== 'host' && mover !== myPid()) return undefined;
+    if (!canDrop(c)) return undefined;
     let i = -1;
     for (let r = Hh - 1; r >= 0; r--)
       if (c.b[r * W + col] === '0') {
@@ -268,6 +290,7 @@ APP_ACT.c4Drop = (d) => {
     const n = { ...c, b, last: i, rot, turn: 1 - s };
     if (line) {
       n.win = String(s);
+      n.by = mover;
       n.line = line.join(',');
       n.who = '';
     } else if (!b.includes('0')) {

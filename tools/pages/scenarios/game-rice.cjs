@@ -13,11 +13,11 @@ module.exports = async (w) => {
     await g.host.type(input(k, t), v);
   if (g.play().q.t1 !== 200) throw new Error('全形數字沒轉');
   await w.snap('填好了');
-  await g.host.act('rcOpen', { d: 1 });
+  await g.host.act('rcOpen');
   await w.tick(4000);
   await g.tv.sees('差 10 克', '差 30 克');
   await w.snap('公布');
-  await g.host.act('rcOpen', { d: 0 });
+  await g.host.act('rcHide');
   await g.host.sure('rcClear');
   await w.snap('清空');
   await endGame(w, g);

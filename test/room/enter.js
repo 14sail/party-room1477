@@ -8,7 +8,7 @@ import { APPS, curApp } from './catalog.js';
 import { refresh, render } from './render.js';
 import { renderFocus } from './focus.js';
 import { trackLogs } from './pop.js';
-import { tvGate } from './tv.js';
+import { screenGate, tvGate } from './tv.js';
 
 async function canRead() {
   try {
@@ -136,9 +136,10 @@ function onRoom() {
   });
   // 主持人開新遊戲：玩家自動切到遊戲分頁一次
   const c = cur();
-  if (c && c.t !== lastCurT) {
-    if (lastCurT !== null && role() === 'player' && myPid()) S.tab = 'game';
-    lastCurT = c.t;
+  const ct = c ? c.t : 0; // 0 是還沒開遊戲；null 是剛進房，這時不跳
+  if (ct !== lastCurT) {
+    if (ct && lastCurT !== null && role() === 'player' && myPid()) S.tab = 'game';
+    lastCurT = ct;
   }
   // 要用手機操作的遊戲一開打，玩家切到遊戲分頁（投影不蓋住它）
   const f = fc();
@@ -146,9 +147,12 @@ function onRoom() {
   if (fk !== lastFocusKey) {
     if (lastFocusKey !== null && f && f.p === 'game' && curApp() && curApp().phone && role() === 'player' && myPid())
       S.tab = 'game';
+    // 主持人停止投影：玩家回計分榜；手機遊戲正在玩、或正在寫交換禮物就不跳走
+    if (lastFocusKey && !f && role() === 'player' && S.tab !== 'gift' && !(curApp() && curApp().phone)) S.tab = 'score';
     lastFocusKey = fk;
   }
   Object.values(APPS).forEach((a) => a.onRoom && a.onRoom());
+  screenGate();
   trackLogs();
   refresh();
   renderFocus();

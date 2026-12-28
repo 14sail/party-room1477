@@ -7,11 +7,14 @@ export {
   info, // 房間設定
   role, // host、tv、player
   hostPlays, // 主持人自己也下場玩
+  canPeek, // 可以先看答案（只主持、沒下場玩）
   myPid, // 這支手機是哪個玩家
   players,
   player,
   nameOf,
+  hasTeams,
   teams,
+  teamOf, // 這個玩家在哪一隊
   team,
   teamName,
   members,
@@ -20,7 +23,21 @@ export {
 } from './data.js';
 
 export { write, tx, base, db } from './db.js'; // 寫入。路徑從房間底下算起，例如 play/<代號>/open
-export { APPS, APP_ACT, APP_FORM, APP_INPUT, curItem, curMode, whilePlaying } from './catalog.js'; // 登記遊戲
+export {
+  APPS, // 登記遊戲，見 catalog.js 的說明
+  APP_ACT,
+  APP_FORM,
+  APP_INPUT,
+  curItem,
+  curMode, // solo、duel、team、all
+  teamPlay, // 現在是不是隊伍玩
+  capOnly, // 只讓小隊長按
+  sideOf, // 這個人代表哪一邊：隊伍玩是隊伍 id，個人玩是他自己
+  sideName, // 那一邊的名字
+  whyNot, // 這支手機為什麼不能按；能按是空字串
+  isScreen, // 這支手機被借來當電視
+  whilePlaying,
+} from './catalog.js';
 export { sure } from './actions.js'; // 要按兩下確認的按鈕
 export { refresh, askBtn } from './render.js';
 export { tvOffBanner } from './host.js';

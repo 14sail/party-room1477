@@ -1,4 +1,4 @@
-// 米有那麼簡單：每隊一欄，題目克數、秤到的克數，公布時最接近的亮起來
+// 米有那麼簡單：每隊（或每個人）一欄，題目克數、秤到的克數，公布時最接近的亮起來
 import {
   $focus,
   APPS,
@@ -8,9 +8,16 @@ import {
   Sfx,
   askBtn,
   calm,
+  myPid,
+  player,
+  players,
   plays,
+  refresh,
+  sNow,
   shape,
+  sideOf,
   sure,
+  teamPlay,
   teams,
   write,
 } from '../../room/api.js';
@@ -18,61 +25,146 @@ import {
 import about from './info.js';
 import { esc, sleep, toast } from '../../shared/util.js';
 
+const MAX = 6; // 個人玩最多幾個人比，再多電視放不下
+const REVEAL_MS = 3500; // 公布時數字跳多久；跳完手機和主持人才看得到結果
+const LABEL = { q: '要裝', m: '秤到' };
+
 const st = () => plays().rice || {};
 const g = (v) => (Number.isInteger(v) ? v : null);
+const num = (r, k, id) => g((r[k] || {})[id]);
+// 個人玩挑好的人。欄位 pick 是玩家 id 用逗號接起來
+const chosen = () => (st().pick || '').split(',').filter(player);
+// 一欄一隊；個人玩一欄一個人
+const cols = () => (teamPlay() ? teams() : chosen().map(player));
+const gap = (r, id) => (num(r, 'q', id) !== null && num(r, 'm', id) !== null ? Math.abs(r.m[id] - r.q[id]) : Infinity);
+const best = (r) => Math.min(...cols().map((c) => gap(r, c.id)));
+const winners = (r) => cols().filter((c) => gap(r, c.id) < Infinity && gap(r, c.id) === best(r));
+const gapText = (n) => (n ? `差 ${n} 克` : '剛剛好！');
+// 公布了、數字也跳完了。open 存公布的時間；舊資料是 true
+const done = (r) => !!r.open && !(sNow() - (r.open === true ? 0 : r.open) < REVEAL_MS);
+const hasNums = (r) => !!(r.q || r.m);
+
+// 打了還沒存好的數字：欄位＋哪一欄 → 打的字
+const wait = {};
+const timers = {};
+const forget = () =>
+  Object.keys(wait).forEach((id) => {
+    clearTimeout(timers[id]);
+    delete wait[id];
+  });
+
 let shown = '';
+let colKey = '';
+let doneTimer;
 APPS.rice = {
   ...about,
   go: ['rcOpen'], // 按了這些，電視就切到遊戲畫面
   art: '<path d="M60 82V30M42 82h36"/><g class="tilt"><path d="M24 34h72"/><path d="M24 34l-12 20h24zM96 34l-12 20h24z"/></g><circle class="fc drop" cx="21" cy="46" r="2.2"/><circle class="fc drop" style="--d:1" cx="25" cy="46" r="2.2"/><circle class="fc drop" style="--d:2" cx="29" cy="46" r="2.2"/><circle class="f2" cx="60" cy="26" r="4"/>',
+  idle() {
+    const r = st();
+    return r.open ? done(r) : !hasNums(r);
+  },
+  next() {
+    return st().open
+      ? { act: 'rcNew', label: '再一局', disabled: !done(st()), alt: { act: 'rcHide', label: '收起結果' } }
+      : { act: 'rcOpen', label: '公布' };
+  },
+  result() {
+    const r = st();
+    if (!done(r)) return null;
+    const ids = winners(r).map((c) => c.id);
+    if (!ids.length) return null;
+    return { key: `${r.open}:${ids}`, ...(teamPlay() ? { t: ids } : { p: ids }) };
+  },
+  setup() {
+    if (teamPlay()) return '';
+    const on = chosen();
+    return `<p class="sub">誰要比 <span class="soft small">2 到 ${MAX} 個人</span></p><div class="picks">${players()
+      .map(
+        (p) =>
+          `<button class="btn" data-act="rcPick" data-id="${esc(p.id)}" aria-pressed="${on.includes(p.id)}">${esc(
+            p.n,
+          )}</button>`,
+      )
+      .join('')}</div>`;
+  },
   host() {
     const r = st();
-    const ts = teams();
-    if (ts.length < 2) return '<p class="banner info" style="margin-top:var(--space-md)">要先分隊（設定 → 隊伍）。</p>';
-    const inp = (k, tid, label) => {
-      const dk = `rc${k}${tid}`;
-      if (S.drafts[dk] === undefined) S.drafts[dk] = g((r[k] || {})[tid]) === null ? '' : String(r[k][tid]);
-      return `<label class="fld"><span class="small">${label}</span><input data-draft="${dk}" data-app="rice" data-k="${
-        k
-      }" data-t="${tid}" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="克"></label>`;
+    const cs = cols();
+    if (cs.length < 2)
+      return `<p class="banner info" style="margin-top:var(--space-md)">在設定挑 2 到 ${MAX} 個人比</p>`;
+    const inp = (k, c) => {
+      const dk = `rc${k}${c.id}`;
+      if (wait[k + c.id] === undefined) S.drafts[dk] = String(num(r, k, c.id) ?? '');
+      return `<label class="fld"><span class="small">${esc(c.n)}${LABEL[k]}</span><input data-draft="${esc(
+        dk,
+      )}" data-app="rice" data-k="${k}" data-t="${esc(
+        c.id,
+      )}" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="克"></label>`;
     };
     return (
-      `<p class="sub">題目</p><div class="grid2">${ts
-        .map((t) => inp('q', t.id, `${esc(t.n)}要裝`))
-        .join('')}</div><p class="sub">秤到</p><div class="grid2">${ts
-        .map((t) => inp('m', t.id, `${esc(t.n)}秤到`))
-        .join('')}</div>` +
-      `<div class="acts">${
-        r.open
-          ? '<button class="btn" data-act="rcOpen" data-d="0">收起結果</button>'
-          : '<button class="btn go" data-act="rcOpen" data-d="1">公布</button>'
-      }${askBtn('rcClear', '清空', '確定清空')}</div>`
+      (done(r) ? APPS.rice.watch() : '') +
+      `<p class="sub">題目</p><div class="grid2">${cs.map((c) => inp('q', c)).join('')}</div>` +
+      `<p class="sub">秤到</p><div class="grid2">${cs.map((c) => inp('m', c)).join('')}</div>${
+        hasNums(r) && !r.open ? `<div class="acts">${askBtn('rcClear', '清空', '確定清空')}</div>` : ''
+      }`
     );
+  },
+  watch() {
+    const r = st();
+    const cs = cols();
+    if (cs.length < 2) return '<p class="soft" style="margin-top:var(--space-md)">等主持人挑人比。</p>';
+    const mine = sideOf(myPid());
+    const win = done(r) ? winners(r).map((c) => c.id) : [];
+    const gram = (k, id) => (num(r, k, id) === null ? '？' : `${num(r, k, id)} 克`);
+    return `<ol class="stp-res">${cs
+      .map(
+        (c) =>
+          `<li class="item${c.id === mine ? ' mine' : ''}"><span class="who"><b>${esc(c.n)}${
+            c.id === mine ? '（你）' : ''
+          }</b><span class="soft small">要裝 ${gram('q', c.id)}・秤到 ${gram('m', c.id)}</span></span>${
+            done(r) && gap(r, c.id) < Infinity ? `<span>${gapText(gap(r, c.id))}</span>` : ''
+          }${win.includes(c.id) ? '<span class="tag on">最接近</span>' : ''}</li>`,
+      )
+      .join('')}</ol>`;
   },
   tv() {
     shown = '';
-    return `<div class="fc-page rc">${teams()
-      .map(
-        (t) =>
-          `<div class="rc-col tc${t.o}" data-t="${t.id}"><p class="rc-team">${shape(t.o)}${esc(
-            t.n,
-          )}</p><p class="rc-lab">目標</p><p class="rc-num rc-q"></p><p class="rc-lab">秤到</p><p class="rc-num rc-m"></p><p class="rc-diff"></p><p class="rc-badge"></p></div>`,
-      )
-      .join('')}</div>`;
+    colKey = '';
+    return '<div class="fc-page rc"></div>';
   },
   update() {
     const r = st();
     const page = $focus.querySelector('.rc');
     if (!page) return;
-    teams().forEach((t) => {
-      const col = page.querySelector(`[data-t="${t.id}"]`);
-      if (!col) return;
-      const q = g((r.q || {})[t.id]);
-      const m = g((r.m || {})[t.id]);
-      col.querySelector('.rc-q').innerHTML = q === null ? '？' : `${q}<small>克</small>`;
-      col.querySelector('.rc-m').innerHTML = m === null ? '？' : `${m}<small>克</small>`;
+    const cs = cols();
+    const ck = JSON.stringify(cs.map((c) => [c.id, c.n]));
+    if (ck !== colKey) {
+      colKey = ck;
+      shown = '';
+      page.style.setProperty('--n', cs.length);
+      page.style.setProperty('--half', Math.ceil(cs.length / 2));
+      page.classList.toggle('many', cs.length > 2);
+      page.innerHTML =
+        cs
+          .map(
+            (c) =>
+              `<div class="rc-col ${teamPlay() ? `tc${c.o}` : 'one'}" data-t="${esc(c.id)}"><p class="rc-team">${
+                teamPlay() ? shape(c.o) : ''
+              }<span>${esc(
+                c.n,
+              )}</span></p><p class="rc-lab">目標</p><p class="rc-num rc-q"></p><p class="rc-lab">秤到</p><p class="rc-num rc-m"></p><p class="rc-diff"></p><p class="rc-badge"></p></div>`,
+          )
+          .join('') || '<p class="fc-big rc-none">等主持人挑人</p>';
+    }
+    cs.forEach((c) => {
+      const col = page.querySelector(`[data-t="${c.id}"]`);
+      ['q', 'm'].forEach((k) => {
+        const n = num(r, k, c.id);
+        col.querySelector(`.rc-${k}`).innerHTML = n === null ? '？' : `${n}<small>克</small>`;
+      });
     });
-    const k = r.open ? JSON.stringify([r.q, r.m]) : '';
+    const k = r.open ? JSON.stringify([r.open, r.q, r.m]) : '';
     if (k === shown) return;
     shown = k;
     page.querySelectorAll('.rc-diff,.rc-badge').forEach((el) => {
@@ -81,32 +173,36 @@ APPS.rice = {
     page.querySelectorAll('.rc-col').forEach((el) => el.classList.remove('won'));
     if (k) reveal(r, page, k);
   },
+  // 數字跳完了，手機畫面補重畫一次
+  onRoom() {
+    const { open } = st();
+    clearTimeout(doneTimer);
+    if (open && !done(st())) doneTimer = setTimeout(refresh, REVEAL_MS + 50 - (sNow() - open));
+  },
 };
 
 async function reveal(r, page, my) {
-  const gap = (tid) =>
-    g((r.q || {})[tid]) !== null && g((r.m || {})[tid]) !== null ? Math.abs(r.m[tid] - r.q[tid]) : Infinity;
-  const ts = teams();
-  const best = Math.min(...ts.map((t) => gap(t.id)));
+  const cs = cols();
+  const win = winners(r).map((c) => c.id);
   Sfx.play('roll');
   const t0 = performance.now();
-  const dur = calm.matches ? 1 : 3500;
+  const dur = calm.matches ? 1 : REVEAL_MS;
   while (true) {
     if (shown !== my || !page.isConnected) return;
     const p = Math.min(1, (performance.now() - t0) / dur);
     const e = 1 - Math.pow(1 - p, 2);
-    ts.forEach((t) => {
-      const el = page.querySelector(`[data-t="${t.id}"] .rc-diff`);
-      if (el && gap(t.id) < Infinity) el.textContent = `差 ${Math.round(gap(t.id) * e)} 克`;
+    cs.forEach((c) => {
+      const el = page.querySelector(`[data-t="${c.id}"] .rc-diff`);
+      if (el && gap(r, c.id) < Infinity) el.textContent = `差 ${Math.round(gap(r, c.id) * e)} 克`;
     });
     if (p >= 1) break;
     await sleep(40);
   }
-  ts.forEach((t) => {
-    const col = page.querySelector(`[data-t="${t.id}"]`);
+  cs.forEach((c) => {
+    const col = page.querySelector(`[data-t="${c.id}"]`);
     if (!col) return;
-    if (gap(t.id) < Infinity) col.querySelector('.rc-diff').textContent = gap(t.id) ? `差 ${gap(t.id)} 克` : '剛剛好！';
-    if (best < Infinity && gap(t.id) === best) {
+    if (gap(r, c.id) < Infinity) col.querySelector('.rc-diff').textContent = gapText(gap(r, c.id));
+    if (win.includes(c.id)) {
       col.classList.add('won');
       col.querySelector('.rc-badge').innerHTML = '<span class="rc-win">最接近！</span>';
     }
@@ -114,25 +210,66 @@ async function reveal(r, page, my) {
   Sfx.play('cheer');
 }
 
-APP_ACT.rcOpen = (d) => write({ 'play/rice/open': d.d === '1' ? true : null });
-sure.rcClear = () => {
-  Object.keys(S.drafts)
-    .filter((k) => /^rc[qm]/.test(k))
-    .forEach((k) => delete S.drafts[k]);
-  return write({ 'play/rice': null }, '已清空');
+// 存一格。沒存成的字留著，按公布時再存一次
+async function saveNum(k, id) {
+  const text = wait[k + id];
+  if (text === undefined) return true;
+  const n = text === '' ? null : Number(text);
+  if (n !== null && !(Number.isInteger(n) && n >= 0 && n <= 99999)) {
+    toast('請輸入克數');
+    return false;
+  }
+  if (!(await write({ [`play/rice/${k}/${id}`]: n }))) return false;
+  if (wait[k + id] === text) delete wait[k + id];
+  return true;
+}
+
+// 數字要改就得回到「遊戲」分頁
+const toInputs = () => {
+  S.tab = 'game';
+  scrollTo(0, 0);
+};
+const reset = (more) => {
+  forget();
+  return write({ 'play/rice/q': null, 'play/rice/m': null, 'play/rice/open': null, ...more });
 };
 
-const timers = {};
+APP_ACT.rcOpen = async () => {
+  const cs = cols();
+  if (cs.length < 2) {
+    toast(`先挑 2 到 ${MAX} 個人`);
+    return false;
+  }
+  for (const c of cs) for (const k of ['q', 'm']) if (!(await saveNum(k, c.id))) return false;
+  const miss = cs.filter((c) => gap(st(), c.id) === Infinity);
+  if (miss.length) {
+    toast(`還缺 ${miss.map((c) => c.n).join('、')} 的數字`);
+    return false;
+  }
+  return write({ 'play/rice/open': sNow() });
+};
+APP_ACT.rcHide = async () => {
+  if (await write({ 'play/rice/open': null })) toInputs();
+};
+APP_ACT.rcNew = async () => {
+  if (await reset()) toInputs();
+};
+// 換人比就是新的一局
+APP_ACT.rcPick = (d) => {
+  const on = chosen();
+  if (!on.includes(d.id) && on.length >= MAX) {
+    toast(`最多 ${MAX} 個人`);
+    return false;
+  }
+  const list = on.includes(d.id) ? on.filter((id) => id !== d.id) : on.concat(d.id);
+  return reset({ 'play/rice/pick': list.join(',') || null });
+};
+sure.rcClear = () => reset();
+
 APP_INPUT.rice = (el) => {
-  const k = el.dataset.k;
-  const tid = el.dataset.t;
-  const id = k + tid;
+  const { k, t } = el.dataset;
+  const id = k + t;
+  wait[id] = el.value.normalize('NFKC').trim();
   clearTimeout(timers[id]);
-  timers[id] = setTimeout(() => {
-    const s = (el.value || '').normalize('NFKC').trim();
-    const n = Number(s);
-    if (s === '') write({ [`play/rice/${k}/${tid}`]: null });
-    else if (Number.isInteger(n) && n >= 0 && n <= 99999) write({ [`play/rice/${k}/${tid}`]: n });
-    else toast('請輸入克數');
-  }, 300);
+  timers[id] = setTimeout(() => saveNum(k, t), 300);
 };

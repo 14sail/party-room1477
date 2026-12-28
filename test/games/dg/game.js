@@ -1,5 +1,5 @@
 // 我畫我猜：系統念 16 個要畫的東西（電視只顯示第幾個），念完出 5 題「第幾個畫什麼／○○是第幾個」，
-// 倒數後手機搶答、輸入答案，系統判對錯；主持人畫面上看不到答案（題目在資料庫裡是打亂過的編號）。題庫與判答在 quiz.js
+// 倒數後手機搶答、輸入答案，系統判對錯；只主持的人可以按「看答案」，下場玩的看不到（題目在資料庫裡是打亂過的編號）。題庫與判答在 quiz.js
 import { serverTimestamp } from '../../shared/firebase.js';
 import {
   $focus,
@@ -9,24 +9,27 @@ import {
   S,
   Sfx,
   askBtn,
-  hostPlays,
+  canPeek,
   info,
   myPid,
   nameOf,
-  player,
   plays,
   refresh,
   sNow,
+  shape,
+  sideOf,
   soundOn,
   sure,
-  tvOffBanner,
+  team,
+  teamPlay,
   whilePlaying,
+  whyNot,
   write,
 } from '../../room/api.js';
 
 import about from './info.js';
 import { COUNT, GRP, N, cn, dgPick, nameAt, qAns, qText, qs, right, seq } from './quiz.js';
-import { esc, fit, shuffle, toast } from '../../shared/util.js';
+import { $, esc, fit, shuffle, toast } from '../../shared/util.js';
 
 const st = () => plays().dg || {};
 // 時間（毫秒）：開始倒數、念題目、搶答倒數；QN＝一局問幾題
@@ -36,16 +39,18 @@ const QREAD = 4000;
 const QCD = 3000;
 const GAPS = { 1: '1 秒', 2: '2 秒', 3: '3 秒' };
 
-// 這一題現在輪到誰：照搶答先後，答錯的跳過；有人答對就結束
+// 這一題現在輪到誰：照搶答先後，答錯的跳過；有人答對就結束。
+// 隊伍玩時一隊只算最先搶到的人：他答錯，全隊這題就不能再答
 function judge(s, i) {
   const q = qs(s)[i];
   if (!q) return { q: null, list: [] };
   const buzz = (s.buzz || {})[i] || {};
   const ans = (s.ans || {})[i] || {};
   const list = Object.entries(buzz)
-    .filter(([, b]) => player(b.p))
-    .sort((a, b) => (a[1].at || 0) - (b[1].at || 0))
-    .map(([u, b]) => ({ u, p: b.p, a: ans[u] ? ans[u].a : null }));
+    .map(([u, b]) => ({ u, p: b.p, at: b.at || 0, side: sideOf(b.p), a: ans[u] ? ans[u].a : null }))
+    .filter((r) => r.side)
+    .sort((a, b) => a.at - b.at)
+    .filter((r, k, l) => l.findIndex((x) => x.side === r.side) === k);
   let now = null;
   let win = null;
   for (const r of list) {
@@ -84,6 +89,7 @@ const big = (s) => {
   return '';
 };
 
+const fullName = (r) => `${teamPlay() ? `${team(r.side).n} ` : ''}${nameOf(r.p)}`;
 const qHead = (s) => `第 ${s.qi + 1} / ${QN} 題`;
 
 const dots = (s) => {
@@ -94,6 +100,8 @@ const dots = (s) => {
   ).join('')}</div>`;
 };
 
+const ansHtml = (s, q) => `<p class="dg-ans">答案：<b>${esc(qAns(s, q))}</b></p>`;
+
 // 搶答之後的結果列（主持人、手機、電視共用）：答案只在答對或公布之後才出現
 function resultHtml(s, i) {
   const j = judge(s, i);
@@ -101,39 +109,79 @@ function resultHtml(s, i) {
   let h = `<ol class="dg-res">${j.list
     .map(
       (r) =>
-        `<li class="item${r.ok ? ' ok' : r.a !== null ? ' no' : ''}"><span class="who"><b>${esc(
-          nameOf(r.p),
+        `<li class="item${r.ok ? ' ok' : r.a !== null ? ' no' : ''}${
+          teamPlay() ? ` tc${team(r.side).o}` : ''
+        }">${teamPlay() ? shape(team(r.side).o) : ''}<span class="who"><b>${esc(
+          fullName(r),
         )}</b><span class="soft small">${
-          r.a === null ? (j.now && j.now.u === r.u ? '作答中' : '排隊中') : `答「${esc(r.a)}」`
+          r.a === null ? (j.done ? '沒答到' : j.now && j.now.u === r.u ? '作答中' : '排隊中') : `答「${esc(r.a)}」`
         }</span></span>${
           r.a === null ? '' : `<span class="tag${r.ok ? ' on' : ''}">${r.ok ? '答對' : '答錯'}</span>`
         }</li>`,
     )
     .join('')}</ol>`;
-  if (j.done) h += `<p class="dg-ans">答案：<b>${esc(qAns(s, j.q))}</b></p>`;
+  if (j.done) h += ansHtml(s, j.q);
   return h;
 }
 
 const mineBuzz = (s) => ((s.buzz || {})[s.qi] || {})[S.uid];
 
+const soft = (t) => `<p class="soft" style="margin-top:var(--space-md)">${esc(t)}</p>`;
+
+// 手機：搶答鈕、作答框，或為什麼不能搶
 function buzzArea(s) {
-  // 手機：搶答鈕或作答框
   const p = stage(s);
+  if (p === 'done') return '';
+  const why = whyNot();
+  if (p !== 'buzz')
+    return why ? soft(why) : `<button class="btn go stp-btn" data-act="dgBuzz" disabled>${big(s) || '準備'}</button>`;
   const j = judge(s, s.qi);
-  const me = myPid();
-  if (!me) return '<p class="soft" style="margin-top:var(--space-md)">先選名字才能搶答。</p>';
-  if (p === 'buzz' && j.now && j.now.u === S.uid)
+  const r = j.list.find((x) => x.side === sideOf(myPid()));
+  if (r && r.a !== null) return teamPlay() ? '<p class="turn">你的隊這題不能再答</p>' : '';
+  if (r && r.u !== S.uid) return `<p class="turn">${esc(nameOf(r.p))} 搶到了</p>`;
+  if (r && j.now === r)
     return '<form data-form="dgAns" class="dg-form"><label class="fld"><span>你搶到了！答案是？</span><input id="f-dg" data-draft="dgAns" maxlength="20" autocomplete="off" enterkeyhint="send"></label><div class="acts"><button class="btn go">送出</button></div></form>';
-  if (p === 'buzz' && !mineBuzz(s)) return '<button class="btn go stp-btn" data-act="dgBuzz">搶答！</button>';
-  if (p === 'qcd' || p === 'ask')
-    return `<button class="btn go stp-btn" data-act="dgBuzz" disabled>${big(s) || '準備'}</button>`;
-  return '';
+  if (r || mineBuzz(s)) return '';
+  return why ? soft(why) : '<button class="btn go stp-btn" data-act="dgBuzz">搶答！</button>';
 }
+
+const qKey = (s) => `${s.t}:${s.qi}`;
+let peek = ''; // 主持人打開看答案的那一題（qKey），換題就自動藏回去
 
 APPS.dg = {
   ...about,
   go: ['dgStart', 'dgQ'], // 按了這些，電視就切到遊戲畫面
   art: '<rect class="ln" style="--l:260" x="12" y="14" width="66" height="64" rx="5"/><path class="ln a2" style="--l:110;--d:2" d="M29 46a16 16 0 1 0 32 0a16 16 0 1 0-32 0"/><circle class="f2 blink" cx="39" cy="42" r="2.6"/><circle class="f2 blink" style="--d:1" cx="51" cy="42" r="2.6"/><path class="ln a2" style="--l:30;--d:4" d="M38 52q7 6 14 0"/><g class="bob"><path d="M86 70l20-36 9 5-20 36-11 5z"/><path class="ac" d="M101 43l9 5"/></g><circle class="fc blink" cx="94" cy="16" r="3"/><circle class="fa blink" style="--d:3" cx="108" cy="24" r="2.4"/>',
+  next() {
+    const s = st();
+    const p = stage(s);
+    const wait = (label) => ({ act: 'dgQ', label, disabled: true });
+    if (p === 'idle') return { act: 'dgStart', label: '開始念題' };
+    if (p === 'end') return { act: 'dgStart', label: '再一局' };
+    if (p === 'cd') return wait('準備');
+    if (p === 'read' || p === 'ask') return wait('念題中');
+    if (p === 'qcd') return wait('倒數中');
+    if (p === 'buzz') return { act: 'dgReveal', label: '公布答案' };
+    const n = p === 'drawn' ? 0 : s.qi + 1;
+    return n < QN ? { act: 'dgQ', label: `出第 ${n + 1} 題` } : { act: 'dgEnd', label: '公布全部答案' };
+  },
+  idle() {
+    return ['idle', 'end'].includes(stage(st()));
+  },
+  // 這一題答對的人；他的隊由加分面板自己找
+  result() {
+    const s = st();
+    const j = judge(s, s.qi);
+    return j.done ? { key: qKey(s), p: j.win ? [j.win.p] : [] } : null;
+  },
+  setup() {
+    const gap = S.drafts.dgGap || (GAPS[(st().gap || 0) / 1000] ? String(st().gap / 1000) : '2');
+    return `<p class="sub">每個間隔</p><div class="seg">${Object.entries(GAPS)
+      .map(
+        ([k, t]) => `<button class="btn sm" data-act="dgGap" data-d="${k}" aria-pressed="${gap === k}">${t}</button>`,
+      )
+      .join('')}</div>`;
+  },
   host() {
     const s = st();
     const p = stage(s);
@@ -141,46 +189,30 @@ APPS.dg = {
       !info().tv && !S.hostSound
         ? '<p class="banner info" style="margin-top:var(--space-sm)">沒有電視，由你的手機念題：先打開右上角的聲音</p>'
         : '';
-    if (p !== 'idle' && p !== 'end') h += tvOffBanner();
-    else if (info().tv)
-      h += '<p class="banner info" style="margin-top:var(--space-sm)">電視要先點「開始觀賽」才有聲音</p>';
     if (p === 'idle' || p === 'end') {
-      const gap = S.drafts.dgGap || (GAPS[(s.gap || 0) / 1000] ? String(s.gap / 1000) : '2');
-      h += `<p class="sub">每個間隔</p><div class="seg">${Object.entries(GAPS)
-        .map(
-          ([k, t]) => `<button class="btn sm" data-act="dgGap" data-d="${k}" aria-pressed="${gap === k}">${t}</button>`,
-        )
-        .join('')}</div>`;
-      h += `<div class="acts"><button class="btn go big-go" data-act="dgStart">${
-        p === 'end' ? '再一局' : '開始念題'
-      }</button></div>`;
-      return h;
+      if (info().tv)
+        h += '<p class="banner info" style="margin-top:var(--space-sm)">電視要先點「開始觀賽」才有聲音</p>';
+      return h + (p === 'end' ? allList(s) : '');
     }
-    if (p === 'cd' || p === 'read') {
+    let look = '';
+    if (p === 'cd' || p === 'read')
       h += `<p class="stp-tg">${
         p === 'cd' ? '準備' : `念到第 <b class="dg-k">${curK(s) + 1}</b> / ${COUNT} 個`
       }</p>${dots(s)}`;
-      return `${h}<div class="acts">${askBtn('dgStop', '這局不算', '確定不算')}</div>`;
-    }
-    const next = s.qi === undefined || s.qi === null ? 0 : s.qi + 1;
-    if (s.qi !== undefined && s.qi !== null) {
-      h += `<p class="stp-tg">${qHead(s)}</p><p class="dg-q">${esc(qText(s, qs(s)[s.qi]))}</p>`;
+    else if (p === 'drawn') h += '<p class="stp-tg">畫完了</p>';
+    else {
+      const j = judge(s, s.qi);
+      const open = peek === qKey(s);
+      h += `<p class="stp-tg">${qHead(s)}</p><p class="dg-q">${esc(qText(s, j.q))}</p>`;
       if (p === 'ask' || p === 'qcd') h += `<p class="turn">${p === 'ask' ? '念題中' : `倒數 ${big(s)}`}</p>`;
-      if (p === 'buzz' && !judge(s, s.qi).list.length) h += '<p class="turn">等人搶答</p>';
-      if (hostPlays() && myPid()) h += buzzArea(s);
+      if (p === 'buzz' && !j.list.length) h += '<p class="turn">等人搶答</p>';
       h += resultHtml(s, s.qi);
-      if (p !== 'done') h += '<div class="acts"><button class="btn" data-act="dgReveal">公布答案</button></div>';
-    } else h += '<p class="stp-tg">畫完了</p>';
-    h += `<div class="acts">${
-      next < QN
-        ? p === 'done' || p === 'drawn'
-          ? `<button class="btn go big-go" data-act="dgQ">出第 ${next + 1} 題</button>`
-          : ''
-        : p === 'done'
-          ? '<button class="btn go" data-act="dgEnd">公布全部答案</button>'
-          : ''
-    }</div>`;
-    return `${h}<div class="acts">${askBtn('dgStop', '這局不算', '確定不算')}</div>`;
+      if (p !== 'done' && canPeek()) {
+        if (open) h += ansHtml(s, j.q);
+        look = `<button class="btn" data-act="dgPeek">${open ? '藏起答案' : '看答案'}</button>`;
+      }
+    }
+    return `${h}<div class="acts">${look}${askBtn('dgStop', '這局不算', '確定不算')}</div>`;
   },
   phone() {
     const s = st();
@@ -190,7 +222,7 @@ APPS.dg = {
     if (p === 'read')
       return `<p class="stp-tg">畫第 <b class="dg-k">${curK(s) + 1}</b> 個</p>${dots(
         s,
-      )}<p class="soft" style="text-align:center;margin-top:var(--space-sm)">聽電視念，畫在紙上</p>`;
+      )}<p class="soft" style="text-align:center;margin-top:var(--space-sm)">聽${info().tv ? '電視' : '主持人的手機'}念，畫在紙上</p>`;
     if (p === 'drawn')
       return '<p class="stp-tg">畫完了！</p><p class="soft" style="text-align:center">等主持人出題</p>';
     if (p === 'end') return `<p class="stp-tg">全部答案</p>${allList(s)}`;
@@ -234,7 +266,7 @@ APPS.dg = {
     else if (p !== 'end') {
       mid = qText(s, j.q);
       if (p === 'qcd') sub = `倒數 ${big(s)}`;
-      else if (p === 'buzz') sub = j.now ? `${nameOf(j.now.p)} 搶到了！作答中` : '搶答！';
+      else if (p === 'buzz') sub = j.now ? `${fullName(j.now)} 搶到了！作答中` : '搶答！';
     }
     page.querySelector('.dg-top').textContent = top;
     const m = page.querySelector('.dg-mid');
@@ -351,6 +383,13 @@ whilePlaying('dg', 150, () => {
     const v = big(s);
     if (el.textContent !== v) el.textContent = v;
   });
+  // 正在打答案，題目卻結束或換了：打字中不重畫，所以先離開輸入框，沒送出的字也不留到下一題
+  const inp = $('f-dg');
+  if (inp && !(p === 'buzz' && (judge(s, s.qi).now || {}).u === S.uid)) {
+    S.drafts.dgAns = '';
+    inp.blur();
+    refresh();
+  }
   const sk = p + (p === 'read' ? curK(s) : '') + (p === 'qcd' || p === 'cd' ? big(s) : '');
   if (sk !== lastSk) {
     lastSk = sk;
@@ -385,17 +424,25 @@ APP_ACT.dgStart = () => {
 
 APP_ACT.dgQ = () => {
   const s = st();
-  const i = s.qi === undefined || s.qi === null ? 0 : s.qi + 1;
-  if (i >= QN) return false;
+  const p = stage(s);
+  const i = p === 'drawn' ? 0 : s.qi + 1;
+  if (!['drawn', 'done'].includes(p) || i >= QN) return false;
   return write({ 'play/dg/qi': i, 'play/dg/qt': sNow() });
 };
 
 APP_ACT.dgReveal = () => {
   const s = st();
+  if (stage(s) !== 'buzz') return false;
   return write({ [`play/dg/rv/${s.qi}`]: true });
 };
 
 APP_ACT.dgEnd = () => write({ 'play/dg/end': true });
+APP_ACT.dgPeek = () => {
+  if (!canPeek()) return false;
+  const k = qKey(st());
+  peek = peek === k ? '' : k;
+  return true;
+};
 APP_ACT.dgBuzz = () => false;
 sure.dgStop = () => write({ 'play/dg': null }, '已取消');
 
@@ -405,7 +452,8 @@ document.addEventListener('pointerdown', (e) => {
   if (!b || b.disabled) return;
   const s = st();
   const pid = myPid();
-  if (stage(s) !== 'buzz' || !pid || mineBuzz(s)) return;
+  if (stage(s) !== 'buzz' || whyNot() || mineBuzz(s)) return;
+  if (judge(s, s.qi).list.some((r) => r.side === sideOf(pid))) return; // 同隊已經有人搶到
   e.preventDefault();
   b.disabled = true;
   b.textContent = '搶了！';
@@ -415,10 +463,17 @@ document.addEventListener('pointerdown', (e) => {
 APP_FORM.dgAns = async () => {
   const s = st();
   const a = (S.drafts.dgAns || '').trim().slice(0, 20);
-  const pid = myPid();
   if (!a) {
     toast('先打答案');
     return false;
   }
-  if (await write({ [`play/dg/ans/${s.qi}/${S.uid}`]: { p: pid, a } })) S.drafts.dgAns = '';
+  const { now } = judge(s, s.qi);
+  if (stage(s) !== 'buzz' || !now || now.u !== S.uid) {
+    // 打字時畫面不會更新，送出時可能已經公布了
+    S.drafts.dgAns = '';
+    toast('這題已經結束');
+    return true;
+  }
+  if (await write({ [`play/dg/ans/${s.qi}/${S.uid}`]: { p: myPid(), a } })) S.drafts.dgAns = '';
+  return true;
 };

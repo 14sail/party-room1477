@@ -3,8 +3,9 @@ import { $focus, $pop } from './page.js';
 import { esc, fit } from '../shared/util.js';
 import { signed } from './look.js';
 import { Sfx } from './sound.js';
+import { whoText } from './scoring.js';
 import { S } from './state.js';
-import { hasTeams, logs, nameOf, ranked, rankedTeams, role, team } from './data.js';
+import { hasTeams, logs, ranked, rankedTeams, role, team } from './data.js';
 import { renderFocus } from './focus.js';
 
 let seenLogs = null;
@@ -51,7 +52,9 @@ export function trackLogs() {
   if (!fresh.length) return;
   const l = fresh[fresh.length - 1];
   const t = l.k === 't' ? team(l.to) : null;
-  const name = t ? t.n : nameOf(l.to);
+  const batch = fresh.filter((x) => x.at === l.at);
+  const one = batch.length === 1;
+  const name = whoText(batch);
   if (!name) return;
   // 電視、被拉著看的手機、或停在計分榜上的人才跳；主持人自己按的不擋住他的手
   const show =
@@ -63,8 +66,8 @@ export function trackLogs() {
   if (lead && lead !== was && !$focus.hidden) peekBoard();
   const d = signed(l.d);
   $pop.innerHTML = `<div class="pop${
-    l.d < 0 ? ' minus' : t ? ` team tc${t.o}` : ''
-  }"><div class="pop-name" style="--len:${fit(name)}">${t ? '' : ''}${esc(
+    l.d < 0 ? ' minus' : t && one ? ` team tc${t.o}` : ''
+  }"><div class="pop-name" style="--len:${fit(name)}">${esc(
     name,
   )}</div><div class="pop-d" style="--dlen:${d.length}">${d.replace('−', '-')}</div></div>`;
   clearTimeout(popTimer);

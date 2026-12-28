@@ -6,12 +6,18 @@
 .c24-host{ display:flex; justify-content:center; gap:var(--space-sm); font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; font-size:min(12vw,3rem); color:var(--color-accent-2); }
 .c24-sol{ display:grid; grid-template-columns:repeat(auto-fill,minmax(10em,1fr)); gap:4px var(--space-md); margin-top:var(--space-xs); font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; font-size:var(--text-lg); }
 .c24-buzz{ position:fixed; z-index:calc(var(--z-toast) + 2); top:calc(env(safe-area-inset-top) + 8px); right:max(8px,env(safe-area-inset-right)); min-height:64px; padding-inline:var(--space-lg); font-size:var(--text-xl); box-shadow:0 4px 16px oklch(0% 0 0 / .5); touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+/* 主持人下場玩：不蓋住「邀請」和聲音鈕，改放題目下面，捲動時留在分頁列下面 */
+body.has-bar .c24-buzz{ position:sticky; z-index:1; top:64px; width:100%; min-height:96px; margin-block:var(--space-sm); font-size:2rem; }
 .c24-order{ display:grid; gap:4px; margin-top:var(--space-md); }
 .c24-order li{ display:flex; align-items:center; gap:var(--space-sm); min-height:48px; padding:4px var(--space-sm); border-radius:var(--radius); background:var(--color-paper-2); }
 .c24-order li.mine{ background:var(--color-paper-3); }
 .c24-order .rk{ flex:none; display:grid; place-items:center; width:1.75em; height:1.75em; border-radius:50%; background:var(--color-paper-3); font-weight:700; }
 .c24-order li:first-child .rk{ background:var(--color-accent-2); color:var(--color-accent-ink); }
 .c24-order .av{ flex:none; display:inline-grid; place-items:center; width:32px; height:32px; border-radius:4px; background:var(--color-paper); color:var(--color-ink-2); }
+.c24-order .shape{ flex:none; width:1.5em; height:1.5em; }
+.c24-order .who{ min-width:0; text-align:left; overflow-wrap:anywhere; }
+.c24-order .who b{ display:block; }
+.c24-order.tv .soft.small{ font-size:.85em; color:var(--color-ink-2); }
 .c24-order.tv .px{ --px:1.6em; }
 .c24-order.tv .av{ width:1.6em; height:1.6em; font-size:.8em; }
 .c24-order.tv{ grid-template-columns:repeat(auto-fit,minmax(min(26vw,40vh),1fr)); width:100%; margin-top:0; font-size:min(4.4vw,5vh); }

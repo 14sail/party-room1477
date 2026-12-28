@@ -1,15 +1,21 @@
 // 遊戲登記處，與現在這個遊戲的資料。
 import { $focus } from './page.js';
 import { S } from './state.js';
-import { cur, fc, plays } from './data.js';
+import { cur, fc, hasTeams, info, myPid, nameOf, player, plays, team, teamName, teamOf, teams } from './data.js';
 import { MODES } from '../games/list.js';
 
 export const KIND = { phone: '手機', aid: '附畫面', phys: '實體' };
 export const kindOf = (g) => (g.app ? (APPS[g.app] && APPS[g.app].phone ? 'phone' : 'aid') : 'phys');
 // 每個遊戲的 game.js 把自己登記進來（APPS.<代號> = {…}）：
 //   ...about      名稱、玩法說明、對陣方式（同資料夾的 info.js）
-//   host()        主持人面板
+//   next()        主持人的下一步：{ act, label, d?, disabled?, alt? }，alt 是旁邊的第二顆（例如 Pass）；沒有下一步回 null
+//   idle()        還沒開始或已經出結果：可以改設定。開始後設定會收起來
+//   setup()       開始前的設定（範圍、題庫…）
+//   host()        主持人面板中間那塊：狀態、名單、少用的按鈕（下一步和設定不用畫）
+//   result()      有結果時回 { key, p: [玩家], t: [隊伍] }：加分面板先幫主持人選好贏的人。key 每一局不同
 //   phone()       玩家手機上的操作；沒有就只看說明
+//   watch()       附畫面的實體遊戲：玩家手機上看的狀態（可以沒有）
+//   screen        沒電視時要借一支手機當電視（true）；onScreen(on) 那支手機點了開始（true）或重新整理後又在等人點（false）時做的事
 //   tv()          投影的骨架；update() 投影跟著資料更新；sound() 切到投影時放的聲音
 //   art           小圖，viewBox 120×90
 //   go            按了哪些按鈕算「開始」，電視就切到遊戲畫面
@@ -49,10 +55,41 @@ export const curItem = () => {
   return c ? itemOf(c.g) : null;
 };
 
+// 主持人幫每個遊戲選的設定，存在 show/set/<遊戲>，下次開同一個遊戲沿用：
+//   mode 怎麼玩、by 誰能按（cap＝只讓小隊長）、to 計分給誰（p 個人、t 隊伍）
+const setOf = (k) => (((S.room && S.room.show) || {}).set || {})[k] || {};
+export const curSet = () => (cur() ? setOf(cur().g) : {});
+
+// 現在能選的玩法：沒分隊就沒有隊伍玩法
+export const modesNow = (it = curItem()) =>
+  it ? it.modes.filter((m) => hasTeams() || (m !== 'team' && m !== 'all')) : [];
+export const needTeams = () => !!curApp() && !modesNow().length; // 自己新增的實體遊戲只是計分，不擋
 export const curMode = () => {
-  const c = cur();
-  const it = curItem();
-  return it ? (it.modes.includes(c.mode) ? c.mode : it.modes[0]) : '';
+  const ok = modesNow();
+  const m = curSet().mode;
+  return ok.includes(m) ? m : ok[0] || (curItem() ? curItem().modes[0] : '');
+};
+export const teamPlay = () => hasTeams() && ['team', 'all'].includes(curMode());
+
+// 誰能按：要玩家用手機、隊伍玩、每隊的小隊長都用手機進來了，才能只讓小隊長按
+export const canCap = () =>
+  !!(curApp() && curApp().phone) &&
+  teamPlay() &&
+  teams().every((t) => (player(t.cap) || {}).by && teamOf(t.cap) === t.id);
+export const capOnly = () => canCap() && curSet().by === 'cap';
+export const curTo = () => (!hasTeams() ? 'p' : (cur() ? curSet().to : S.scoreTo) || (teamPlay() ? 't' : 'p'));
+
+// 這個人代表哪一邊：隊伍玩是他的隊，個人玩是他自己（一人一隊）。沒有分到隊的人是空字串
+export const sideOf = (pid) => (teamPlay() ? teamOf(pid) : player(pid) ? pid : '');
+export const sideName = (id) => teamName(id) || nameOf(id);
+// 這支手機現在能不能按；不能的話 whyNot 說原因
+export const whyNot = () => {
+  const me = myPid();
+  if (!me) return '先選名字才能玩';
+  if (!teamPlay()) return '';
+  const t = team(teamOf(me));
+  if (!t) return '你還沒有隊伍，請主持人幫你分隊';
+  return capOnly() && t.cap !== me ? `這一場由小隊長${nameOf(t.cap)}按` : '';
 };
 
 export const curApp = () => {
@@ -64,6 +101,13 @@ export const curApp = () => {
 export const APP_ACT = {};
 export const APP_FORM = {};
 export const APP_INPUT = {};
+
+// 沒電視時被借來當電視的那支手機（裝置 uid）
+export const screenUid = () => {
+  const a = !info().tv && curApp();
+  return (a && a.screen && (plays()[curItem().app] || {}).who) || '';
+};
+export const isScreen = () => !!S.uid && screenUid() === S.uid;
 
 export const isGo = (k) => Object.values(APPS).some((a) => (a.go || []).includes(k));
 
@@ -87,6 +131,6 @@ export function whilePlaying(id, ms, fn) {
     const it = curItem();
     if (!it || it.app !== id) return;
     fn();
-    if (!$focus.hidden && fc() && fc().p === 'game') APPS[id].update();
+    if (!$focus.hidden && (isScreen() || (fc() && fc().p === 'game'))) APPS[id].update();
   }, ms);
 }

@@ -143,6 +143,9 @@ for(const f of ALL.filter(f => !/(^|\/)(game\.html|qrcode-lib\.js)$/.test(f))){
     if(!has('test/games/' + g + '/game.js')){ bad('FE-16', 'games/' + g + ' 沒有 game.js'); continue; }
     const code = plain('test/games/' + g + '/game.js');
     if(!new RegExp('APPS\\.' + g + ' = ').test(code)) bad('FE-16', 'games/' + g + '/game.js 沒有登記 APPS.' + g);
+    // FE-21 每個遊戲都要能只按「下一步」走完、開始後鎖設定、幫主持人選好贏家，而且每種身分都測過
+    for(const k of ['next', 'idle', 'result']) if(!new RegExp('^  ' + k + '\\(', 'm').test(code)) bad('FE-21', 'games/' + g + '/game.js 沒有 ' + k + '()');
+    if(!has('tools/pages/scenarios/game-' + g + '-modes.cjs')) bad('FE-21', '沒有 game-' + g + '-modes.cjs，主持、下場、分隊、小隊長、沒電視都要測');
     // go 打錯字，電視就不會切到遊戲畫面（FE-09）
     for(const [, act] of ((code.match(/^  go: \[([^\]]*)\]/m) || [])[1] || '').matchAll(/'(\w+)'/g))
       if(!new RegExp('APP_ACT\\.' + act + ' = |^  (async )?' + act + '(:|\\()', 'm').test(code)) bad('FE-16', 'games/' + g + '/game.js 的 go 寫了 ' + act + '，但沒有這個按鈕');

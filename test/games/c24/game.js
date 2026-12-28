@@ -1,5 +1,5 @@
 // 就你最會算：系統出四個 0–9 的數字（一定算得出 24）。倒數 3 秒翻開，沒有時間限制；
-// 玩家手機右上角「想到了」搶答，照伺服器收到的先後排名；主持人可偷看、公布全部解答。
+// 玩家手機右上角「想到了」搶答，照伺服器收到的先後排名（隊伍玩排隊伍）；只主持的人可偷看、公布全部解答。
 // 搶答借用規則裡 play/<遊戲>/buzz/<題>/<uid> 那套（我畫我猜也用）：一題一人一次、伺服器時間、公布後不能再按
 import { serverTimestamp } from '../../shared/firebase.js';
 import {
@@ -8,15 +8,20 @@ import {
   APP_ACT,
   S,
   Sfx,
+  canPeek,
   face,
   myPid,
   nameOf,
-  player,
   plays,
   refresh,
   sNow,
+  shape,
+  sideOf,
+  team,
+  teamPlay,
   tx,
   whilePlaying,
+  whyNot,
   write,
 } from '../../room/api.js';
 
@@ -122,13 +127,14 @@ function pick(old) {
   return '3388';
 }
 
-// 這一題按「想到了」的人，照伺服器收到的時間排
+// 這一題按「想到了」的人，照伺服器收到的時間排；隊伍玩時一隊只算最先按的那個人
 const buzzes = (m) =>
-  Object.entries((m.buzz || {})[qi(m)] || {})
-    .map(([u, b]) => ({ u, p: b.p, at: b.at }))
-    .filter((b) => player(b.p) && typeof b.at === 'number')
-    .sort((a, b) => a.at - b.at);
-const myBuzz = (m) => buzzes(m).find((b) => b.p === myPid());
+  Object.values((m.buzz || {})[qi(m)] || {})
+    .map((b) => ({ p: b.p, at: b.at, side: sideOf(b.p) }))
+    .filter((b) => b.side && typeof b.at === 'number')
+    .sort((a, b) => a.at - b.at)
+    .filter((b, i, l) => l.findIndex((x) => x.side === b.side) === i);
+const mySide = () => sideOf(myPid());
 
 const digitsHtml = (d) =>
   `<p class="c24-host" role="img" aria-label="題目 ${[...d].join(' ')}">${[...d]
@@ -140,15 +146,21 @@ const cards = (d, back) =>
     .map((c, i) => `<b style="--i:${i}">${c}</b>`)
     .join('')}</div>`;
 
+const TV_MAX = 12; // 電視放得下幾個；完整名次在手機上看
 const orderHtml = (m, cls) => {
-  const l = buzzes(m);
+  const l = buzzes(m).slice(0, cls === 'tv' ? TV_MAX : undefined);
+  const row = (b) => {
+    if (!teamPlay()) return `${face(b.p)}<b>${esc(nameOf(b.p))}</b>`;
+    const t = team(b.side);
+    return `${shape(t.o)}<span class="who"><b>${esc(t.n)}</b><span class="soft small">${esc(nameOf(b.p))}</span></span>`;
+  };
   return l.length
     ? `<ol class="c24-order ${cls || ''}">${l
         .map(
           (b, i) =>
-            `<li class="${b.p === myPid() ? 'mine' : ''}"><span class="rk">${i + 1}</span>${face(b.p)}<b>${esc(
-              nameOf(b.p),
-            )}</b></li>`,
+            `<li class="${b.side === mySide() ? 'mine' : ''}${
+              teamPlay() ? ` tc${team(b.side).o}` : ''
+            }"><span class="rk">${i + 1}</span>${row(b)}</li>`,
         )
         .join('')}</ol>`
     : '';
@@ -177,42 +189,68 @@ APPS.c24 = {
     .join(
       '',
     )}<path class="a2 blink" d="M14 18h10M19 13v10"/><path class="ac blink" style="--d:2" d="M43 18h10"/><path class="aa blink" style="--d:4" d="M72 13l8 8M80 13l-8 8"/><path class="a2 blink" style="--d:6" d="M98 18h10"/><circle class="f2 blink" style="--d:6" cx="103" cy="12.5" r="1.8"/><circle class="f2 blink" style="--d:6" cx="103" cy="23.5" r="1.8"/>`,
+  next() {
+    const s = state(st());
+    if (s === 'none') return { act: 'c24New', label: '出題' };
+    if (s === 'idle') return { act: 'c24Start', label: '開始', alt: { act: 'c24New', label: '換一題' } };
+    if (s === 'cd') return { act: 'c24Open', label: '倒數中', disabled: true };
+    return s === 'run' ? { act: 'c24Open', label: '公布解答' } : { act: 'c24New', label: '下一題' };
+  },
+  idle() {
+    return !['cd', 'run'].includes(state(st()));
+  },
+  // 第一個想到的人；他的隊由加分面板自己找
+  result() {
+    const m = st();
+    return state(m) === 'open'
+      ? {
+          key: m.st,
+          p: buzzes(m)
+            .slice(0, 1)
+            .map((b) => b.p),
+        }
+      : null;
+  },
   host() {
     const m = st();
     const s = state(m);
-    let h = `<p class="sub">第 ${qi(m)} 題</p>`;
-    if (s === 'none')
-      return `${h}<div class="acts"><button class="btn go big-go" data-act="c24New">出題</button></div>`;
-    h += `<div class="big-host"><p class="t">${
-      s === 'idle' ? '還沒開始' : s === 'cd' ? '準備' : s === 'run' ? `${buzzes(m).length} 人想到了` : '已公布'
-    }</p>${digitsHtml(m.d)}</div>`;
-    if (s === 'idle')
-      return `${
-        h
-      }<button class="btn go big-go" data-act="c24Start">開始</button><div class="acts"><button class="btn" data-act="c24New">換一題</button></div>`;
-    h += orderHtml(m);
-    if (s === 'open')
-      h += `<div class="acts"><button class="btn go" data-act="c24New">下一題</button></div>${solHtml(m.d)}`;
-    else
-      h += `<div class="acts"><button class="btn go" data-act="c24Open">公布解答</button><button class="btn sm" data-act="c24Peek">${
-        peek ? '藏起解答' : '看解答'
-      }</button></div>${peek ? solHtml(m.d) : ''}`;
-    return h;
+    const h = `<p class="sub">第 ${qi(m)} 題</p>`;
+    if (s === 'none') return h;
+    // 自己也下場的主持人，翻開前也不能先看到數字
+    const show = canPeek() || s === 'run' || s === 'open';
+    return `${h}<div class="big-host"><p class="t">${
+      s === 'idle'
+        ? '還沒開始'
+        : s === 'cd'
+          ? '準備'
+          : s === 'run'
+            ? `${buzzes(m).length} ${teamPlay() ? '隊' : '人'}想到了`
+            : '已公布'
+    }</p>${digitsHtml(show ? m.d : '????')}</div>${orderHtml(m)}${
+      s === 'open'
+        ? solHtml(m.d)
+        : canPeek()
+          ? `<div class="acts"><button class="btn sm" data-act="c24Peek">${
+              peek ? '藏起解答' : '看解答'
+            }</button></div>${peek ? solHtml(m.d) : ''}`
+          : ''
+    }`;
   },
   phone() {
     const m = st();
     const s = state(m);
     if (s === 'none' || s === 'idle') return '<p class="soft" style="margin-top:var(--space-md)">等主持人出題。</p>';
     if (s === 'cd') return `<p class="stp-n">${Math.max(1, Math.ceil((m.st + CD - sNow()) / 1000))}</p>`;
-    const me = myBuzz(m);
-    const pid = myPid();
     let h = digitsHtml(m.d);
-    if (s === 'run')
-      h += pid
-        ? me
-          ? `<p class="turn">第 ${buzzes(m).findIndex((b) => b.u === me.u) + 1} 個想到</p>`
-          : '<button class="btn go c24-buzz" data-act="c24Buzz">想到了</button>'
-        : '<p class="soft">選了名字才能搶答。</p>';
+    if (s === 'run') {
+      const n = buzzes(m).findIndex((b) => b.side === mySide()) + 1;
+      const why = whyNot();
+      h += n
+        ? `<p class="turn">${teamPlay() ? '你的隊' : ''}第 ${n} 個想到</p>`
+        : why
+          ? `<p class="soft">${esc(why)}</p>`
+          : '<button class="btn go c24-buzz" data-act="c24Buzz">想到了</button>';
+    }
     h += orderHtml(m);
     return h + (s === 'open' ? solHtml(m.d) : '');
   },
@@ -232,7 +270,10 @@ APPS.c24 = {
     const $top = page.querySelector('.mm-top');
     if ($top.innerHTML !== top) $top.innerHTML = top;
     const digit = s === 'cd' ? Math.max(1, Math.ceil((m.st + CD - sNow()) / 1000)) : 0;
-    const k = s === 'cd' ? `cd:${digit}` : `${s}:${r}:${m.d}:${l.map((b) => b.p).join(',')}`;
+    const k =
+      s === 'cd'
+        ? `cd:${digit}`
+        : `${s}:${r}:${m.d}:${l.map((b) => nameOf(b.p) + ((teamPlay() && team(b.side)) || {}).n).join(',')}`;
     const main = page.querySelector('.mm-main');
     if (k !== view) {
       view = k;
@@ -291,17 +332,18 @@ Object.assign(APP_ACT, {
     }),
   c24Open: () => {
     const m = st();
-    if (!['cd', 'run'].includes(state(m))) return false;
+    if (state(m) !== 'run') return false;
     return write({ [`play/c24/rv/${qi(m)}`]: true });
   },
   c24Peek: () => {
+    if (!canPeek()) return false;
     peek = !peek;
+    return true;
   },
   c24Buzz: () => {
     const m = st();
-    const pid = myPid();
-    if (state(m) !== 'run' || !pid || myBuzz(m)) return false;
-    return write({ [`play/c24/buzz/${qi(m)}/${S.uid}`]: { p: pid, at: serverTimestamp() } });
+    if (state(m) !== 'run' || whyNot() || buzzes(m).some((b) => b.side === mySide())) return false;
+    return write({ [`play/c24/buzz/${qi(m)}/${S.uid}`]: { p: myPid(), at: serverTimestamp() } });
   },
 });
 

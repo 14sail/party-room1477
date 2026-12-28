@@ -1,22 +1,11 @@
 // 計分榜與加分鍵盤。
 import { esc } from '../shared/util.js';
 import { CROWN, avOf, shape, signed } from './look.js';
+import { ICON } from '../shared/icons.js';
 import { S } from './state.js';
-import {
-  hasTeams,
-  logs,
-  myPid,
-  nameOf,
-  player,
-  players,
-  ranked,
-  rankedTeams,
-  role,
-  team,
-  teamOf,
-  teams,
-} from './data.js';
+import { hasTeams, myPid, nameOf, player, ranked, rankedTeams, role, team, teamOf } from './data.js';
 
+import { PAD, lastBatch, scorePanel, whoText } from './scoring.js';
 import { askBtn } from './render.js';
 import { myTeamHtml } from './me.js';
 
@@ -64,11 +53,16 @@ export function boardView() {
     })
     .join('')}</ol>`;
   if (host) {
-    const last = logs().slice(-1)[0];
-    if (last)
-      h += `<div class="undo"><span class="soft small">上一筆：${esc(
-        last.k === 't' ? (team(last.to) || {}).n || '' : nameOf(last.to),
-      )} ${signed(last.d)}</span>${askBtn('undo', '復原', '確定復原')}</div>`;
+    const last = lastBatch();
+    if (last.length)
+      h += `<div class="undo"><span class="soft small">上一筆：${esc(whoText(last))} ${signed(last[0].d)}</span>${askBtn(
+        'undo',
+        '復原',
+        '確定復原',
+      )}</div>`;
+    h += `<section><button class="lib-head" data-act="multi" aria-expanded="${S.multi}"><h2>一次加很多人</h2><span class="chev">${
+      ICON.up
+    }</span></button>${S.multi ? scorePanel() : ''}</section>`;
   }
   if (!host && me && hasTeams() && teamOf(me)) h += myTeamHtml(me);
   if (!host && me)
@@ -79,8 +73,6 @@ export function boardView() {
     )}</button></div>`;
   return h;
 }
-
-const PAD = [-100, 100, 250, 500];
 
 function padHtml(k, id, label) {
   return `<div class="pad">${label ? `<p class="small soft" style="grid-column:1/-1">${esc(label)}</p>` : ''}${PAD.map(
@@ -99,36 +91,4 @@ function padHtml(k, id, label) {
     .join(
       '',
     )}<input data-draft="pad" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="自訂" aria-label="自訂分數"><button class="btn go">送出</button></form></div>`;
-}
-
-// 遊戲進行中的計分：人或隊，看對陣方式
-export function quickScore(mode) {
-  const byTeam = (mode === 'team' || mode === 'all') && hasTeams();
-  if (byTeam)
-    return `<div class="seg">${teams()
-      .map(
-        (t) =>
-          `<button class="btn tc${t.o}" data-act="row" data-id="g:t:${t.id}" aria-pressed="${
-            S.openRow === `g:t:${t.id}`
-          }">${shape(t.o)}${esc(t.n)}</button>`,
-      )
-      .join('')}</div>${
-      S.openRow.startsWith('g:t:')
-        ? `<div style="margin-top:var(--space-sm)">${padHtml('t', S.openRow.slice(4))}</div>`
-        : ''
-    }`;
-  const list = players();
-  if (!list.length) return '<p class="soft small">還沒有名單。</p>';
-  return `<div class="picks">${list
-    .map(
-      (p) =>
-        `<button class="btn" data-act="row" data-id="g:p:${esc(p.id)}" aria-pressed="${
-          S.openRow === `g:p:${p.id}`
-        }">${esc(p.n)}</button>`,
-    )
-    .join('')}</div>${
-    S.openRow.startsWith('g:p:')
-      ? `<div style="margin-top:var(--space-sm)">${padHtml('p', S.openRow.slice(4), nameOf(S.openRow.slice(4)))}</div>`
-      : ''
-  }`;
 }

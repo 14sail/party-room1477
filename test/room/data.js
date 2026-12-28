@@ -101,4 +101,6 @@ export const plays = () => (S.room && S.room.play) || {};
 export const playerUrl = () =>
   S.entryKey || ENTRY_KEY ? `${location.origin + location.pathname}?r=${S.code}&k=${S.entryKey || ENTRY_KEY}` : '';
 export const hostPlays = () => !!(((S.room && S.room.hosts) || {})[S.uid] || {}).play;
+// 只有單純主持的人可以先看答案；自己也下場玩就不行
+export const canPeek = () => isHost() && !hostPlays();
 export const teamName = (tid) => (team(tid) || {}).n || '';

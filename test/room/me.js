@@ -4,7 +4,8 @@ import { ICON } from '../shared/icons.js';
 import { S } from './state.js';
 import { hasTeams, info, members, myPid, nameOf, player, players, team, teamOf } from './data.js';
 import { AVS, CROWN, artOf, avOf, avPic, teamChip } from './look.js';
-import { curApp, curItem } from './catalog.js';
+import { curApp, curItem, needTeams } from './catalog.js';
+import { hostBar } from './host.js';
 import { askBtn } from './render.js';
 
 export function pickView() {
@@ -39,9 +40,11 @@ export function hostMeView() {
     return `<h2>你是誰？</h2>${
       players().length ? namesHtml() : '<p class="soft" style="margin-top:var(--space-sm)">先到設定加名單。</p>'
     }${me ? '<div class="acts"><button class="btn" data-act="nameClose">取消</button></div>' : ''}`;
-  if (S.avOpen || (!(player(me) || {}).av && !S.avSkip)) return avView();
+  // 遊戲開著就不擋：開始只倒數 3 秒，來不及選
+  if (S.avOpen || (!(player(me) || {}).av && !S.avSkip && !curItem())) return avView();
   const t = team(teamOf(me));
-  const app = curApp();
+  // 正在玩：遊戲放最上面，自己的卡片和隊伍往下放；底部是主持列
+  const playing = !!curItem();
   let h =
     `<section><div class="card me-card">${avOf(me) || ''}<div style="min-width:0"><b>${esc(nameOf(me))}</b>${
       t ? `<span class="soft small">${esc(t.n)}</span>` : ''
@@ -56,8 +59,7 @@ export function hostMeView() {
       'sm',
     )}</div></section>`;
   if (hasTeams() && t) h += myTeamHtml(me);
-  if (app && app.phone) h += `<section>${playerGameView()}</section>`;
-  return h;
+  return playing ? `<section>${playerGameView()}</section>${h}${hostBar()}` : h;
 }
 
 export function avView() {
@@ -114,7 +116,7 @@ export function playerGameView() {
   const app = curApp();
   return `<div class="game-title">${artOf(it)}<h2 style="font-size:var(--text-xl)">${esc(it.name)}</h2></div>${
     it.sizes ? `<p class="soft small" style="margin-top:4px">${esc(it.sizes)}</p>` : ''
-  }${app && app.phone ? app.phone() : ''}${
+  }${needTeams() ? '<p class="banner info" style="margin-top:var(--space-sm)">這個遊戲要分隊才能玩</p>' : app && app.phone ? app.phone() : app && app.watch ? app.watch() : ''}${
     it.lines.length
       ? `<ol style="margin-top:var(--space-md)">${it.lines.map((l) => `<li class="item">${esc(l)}</li>`).join('')}</ol>`
       : ''

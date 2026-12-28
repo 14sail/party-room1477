@@ -11,3 +11,5 @@ export const GAMES = [rice, bottle, mime, c24, c4, stop, dg];
 
 // 對陣方式
 export const MODES = { solo: '個人各自玩', duel: '人對人', team: '隊對隊', all: '全隊一起' };
+// 房間裡選玩法的按鈕，字要短
+export const MODE_BTN = { solo: '個人', duel: '人對人', team: '隊伍', all: '全隊一起' };

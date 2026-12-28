@@ -1,11 +1,20 @@
-/* 秤重（每隊一欄） */
-.fc-page.rc{ flex-direction:row; align-items:stretch; padding:0; gap:0; }
-.rc-col{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.4vh; padding:var(--space-md) 1vw; background:color-mix(in oklab,var(--tc) 34%,var(--color-paper)); }
-.rc-col.won{ box-shadow:inset 0 0 0 6px var(--color-accent-2); }
-.rc-team{ display:flex; align-items:center; gap:.3em; font-size:min(6vw,7vh); overflow-wrap:anywhere; }
-.rc-lab{ font-family:var(--font-body); font-weight:700; font-size:min(3.6vw,3.6vh); color:var(--color-ink-2); }
-.rc-num{ font-size:min(9vw,12vh); line-height:1; font-variant-numeric:tabular-nums; }
+/* 秤重（每隊或每人一欄）。--n 幾欄，--half 兩欄一排時幾排，--c 一排幾欄，--r 幾排；字照欄寬和排高縮，六欄、五位數、十個字的名字都放得下 */
+.fc-page.rc{ --c:var(--n,2); --r:1; --w:calc(100vw / var(--c) - 2vw - 12px); --v:calc(1vh / var(--r)); display:grid; grid-template-columns:repeat(var(--c),minmax(0,1fr)); align-items:stretch; padding:0; gap:0; }
+.rc-col{ min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(1.4 * var(--v)); padding:calc(2 * var(--v)) 1vw; background:color-mix(in oklab,var(--tc) 34%,var(--color-paper)); }
+.rc-col.one{ background:var(--color-paper-2); box-shadow:inset 0 0 0 1px var(--color-rule); }
+.rc-col.won{ box-shadow:inset 0 0 0 5px var(--color-paper),inset 0 0 0 11px var(--color-accent-2); }   /* 外圈留底色，好幾欄同時亮才分得開 */
+@media (orientation:portrait){ #focus:has(.fc-close) .fc-page.rc{ padding-top:64px; } }   /* 手機上看時，右上角的叉叉不要蓋住名字 */
+.rc-none{ grid-column:1 / -1; place-self:center; }
+.rc-team{ display:flex; align-items:center; gap:.3em; max-width:100%; font-size:min(6vw,7 * var(--v),var(--w) / 5.2); }
+.rc-team span{ min-width:0; overflow-wrap:anywhere; }
+.rc-lab{ font-family:var(--font-body); font-weight:700; font-size:max(13px,min(3.6vw,3.6 * var(--v))); color:var(--color-ink-2); }
+.rc-num{ font-size:min(9vw,12 * var(--v),var(--w) / 3.6); line-height:1; font-variant-numeric:tabular-nums; }
 .rc-num small{ font-size:.35em; margin-left:.1em; }
 .rc-m{ color:var(--color-accent-2); }
-.rc-diff{ font-size:min(4.4vw,5vh); }
-.rc-win{ display:inline-block; padding:.1em .5em; background:var(--color-accent-2); color:var(--color-accent-ink); border-radius:var(--radius); font-size:min(5vw,6vh); animation:pop 420ms cubic-bezier(.2,1.4,.4,1) both; }
+.rc-diff{ font-size:min(4.4vw,5 * var(--v),var(--w) / 5.6); }
+.rc-win{ display:inline-block; padding:.1em .5em; background:var(--color-accent-2); color:var(--color-accent-ink); border-radius:var(--radius); font-size:min(5vw,6 * var(--v),var(--w) / 5.2); animation:pop 420ms cubic-bezier(.2,1.4,.4,1) both; }
+/* 直的手機：超過兩欄就兩欄一排 */
+@media (orientation:portrait){
+  .fc-page.rc.many{ --c:2; --r:var(--half); }
+  .rc.many .rc-col:last-child:nth-child(odd){ grid-column:1 / -1; }
+}

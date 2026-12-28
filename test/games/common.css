@@ -16,15 +16,28 @@
 .stp-res .first .rk{ display:grid; place-items:center; height:1.75rem; border-radius:50%; background:var(--color-accent-2); color:var(--color-accent-ink); }
 .stp-res .mine{ background:var(--color-paper-3); }
 .stp-res .who{ flex:1; min-width:0; }
+.stp-set{ margin-top:var(--space-md); }
+.stp-set .sub{ margin-bottom:0; }
+.stp-set .stp-res{ margin-top:var(--space-xs); }
+.stp-miss{ margin-top:var(--space-sm); }
+/* 主持人下場玩：大按鈕讓出底部主持列的位置，兩個中間留空才不會按錯 */
+body.has-bar .stp-n{ margin:var(--space-xs) 0; font-size:4rem; }
+body.has-bar .stp-btn{ min-height:clamp(88px,calc(100vh - 460px),220px); min-height:clamp(88px,calc(100svh - 460px - env(safe-area-inset-bottom)),220px); }
+@media (max-height:480px){ body.has-bar .stp-n{ font-size:2.5rem; } body.has-bar .stp-btn{ min-height:80px; } }
 .fc-stp .stp-tg{ margin:0; font-size:min(6vw,7vh); }
 .fc-stp .stp-n{ margin:0; font-size:min(34vw,40vh); }
 .fc-stp .stp-sub{ font-size:min(4vw,5vh); font-weight:700; color:var(--color-ink-2); }
-.fc-stp .stp-box{ width:min(92vw,900px); font-size:min(3.4vw,4.2vh); }
+.fc-stp .stp-box{ width:min(92vw,1100px); font-size:min(3.6vw,4vh); }
 .fc-stp .stp-res .item{ padding:.4em .6em; }
 .fc-stp .stp-n:empty,.fc-stp .stp-sub:empty{ display:none; }
 .fc-stp .stp-res .who{ text-align:left; }
+.fc-stp .stp-res .rk{ width:1.6em; }
+.fc-stp .stp-res .first .rk{ height:1.6em; }
 .fc-stp .stp-res .who b{ font-size:1.15em; }
-.fc-stp .stp-res .soft.small{ font-size:.75em; }
+.fc-stp .stp-res .soft.small{ font-size:.85em; color:var(--color-ink-2); }
+.fc-stp .stp-box .sub{ font-size:.85em; color:var(--color-ink-2); }
+/* 隊伍和個人兩個名次：橫的畫面左右並排 */
+@media (orientation:landscape){ .fc-stp .stp-box:has(.stp-set + .stp-set){ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 4vw; } .fc-stp .stp-miss{ grid-column:1 / -1; } }
 /* 題目、計時、結果表：手忙腳亂、就你最會算 */
 .mm{ justify-content:space-between; }
 .mm-top{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:var(--space-sm); font-size:min(5.4vw,5vh); }
@@ -32,11 +45,26 @@
 .mm-time{ font-family:var(--font-figure); font-weight:700; font-size:min(17vw,16vh); line-height:1; font-variant-numeric:tabular-nums; }
 .mm-time.hurry{ color:var(--color-crt-r); }
 .mm-q{ font-size:min(calc(86vw / max(var(--fit),2)),28vh); line-height:1.1; color:var(--color-accent-2); overflow-wrap:anywhere; animation:pop 300ms cubic-bezier(.2,1.4,.4,1) both; }
+/* 直的手機：五個字以內一行，更長的分兩行，不要縮到看不清楚 */
+@media (orientation:portrait){
+  .mm-time{ font-size:min(26vw,16vh); }
+  .mm-q{ font-size:min(max(calc(86vw / max(var(--fit),2)),min(calc(150vw / max(var(--fit),2)),17vw)),28vh); text-wrap:balance; }
+}
 .mm-n{ font-size:min(7vw,7vh); }
 .mm-n b{ font-family:var(--font-figure); color:var(--color-accent-2); font-size:1.3em; }
 .mm-big{ font-family:var(--font-figure); font-weight:700; font-size:min(55vw,50vh); line-height:1; color:var(--color-accent-2); animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
 .mm-say{ font-size:min(12vw,12vh); line-height:1.15; animation:pop 420ms cubic-bezier(.2,1.4,.4,1) both; }
-.mm-table{ display:grid; gap:.6vh; font-family:var(--font-body); font-weight:700; font-size:min(4vw,3.8vh); }
+.mm-table{ display:grid; gap:.6vh; font-family:var(--font-body); font-weight:700; font-size:max(1rem,min(4.6vw,5vh)); }
 .mm-table li{ display:flex; flex-wrap:wrap; justify-content:center; gap:.4em var(--space-sm); font-variant-numeric:tabular-nums; }
 .mm-table .w{ color:var(--color-accent-2); }
+.mm-table.solo{ grid-template-columns:auto auto; justify-content:center; column-gap:var(--space-lg); }
+.mm-table.solo li{ display:contents; }
+.mm-table.solo span:first-child{ text-align:left; }
+.mm-table.solo span + span{ text-align:right; }
+/* 誰上場：隊名和人名分開，放不下就換行 */
+.mm-stage{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px var(--space-sm); }
+/* 沒電視：用誰的手機 */
+.mm-ask{ margin-top:var(--space-sm); padding:var(--space-md); border:var(--bar) solid var(--color-accent-2); border-radius:var(--radius); background:var(--color-paper); }
+.mm-ask .banner{ margin:0; padding:0; border:0; font-size:var(--text-lg); }
 .mm-host-table{ margin-top:var(--space-md); }
+.mm-say .chip,.mm-top .chip{ max-width:100%; white-space:normal; overflow-wrap:anywhere; }   /* 直的手機當電視時，十個字的隊名要能換行 */

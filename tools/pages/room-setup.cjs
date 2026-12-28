@@ -52,10 +52,22 @@ async function openTv(w) {
 }
 
 // 開一個遊戲：主持人、電視、兩支手機都進房，遊戲按了「開始」
-async function startGame(w, id, more) {
+// opt：solo 不分隊、plays 主持人也下場（用 p3 凱西）、noTv 沒接電視、caps 兩隊都有小隊長
+async function startGame(w, id, more, opt = {}) {
   seed(w, { lineup: { 0: 'a:' + id }, ...more });
+  const r = w.db.data.rooms[ROOM];
+  if (opt.solo) {
+    delete r.teams;
+    Object.values(r.players).forEach((p) => delete p.team);
+  }
+  if (opt.caps) r.teams.t1.cap = 'p2';
+  if (opt.noTv) r.info.tv = false;
+  if (opt.plays) {
+    r.hosts.host.play = true;
+    Object.assign(r.players.p3, { by: 'host', av: 'EggBoy' });
+  }
   const host = await openHost(w);
-  const tv = await openTv(w);
+  const tv = opt.noTv ? null : await openTv(w);
   const ann = await openPlayer(w, 'ann');
   const bob = await openPlayer(w, 'bob');
   await host.tap('[data-tab=game]');

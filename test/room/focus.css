@@ -132,5 +132,6 @@ body.tv .mast,body.tv .tabs,body.tv main{ display:none; }
 body.tv .focus{ cursor:none; }
 .tv-gate{ position:fixed; inset:0; z-index:calc(var(--z-toast) + 6); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-lg); padding:var(--space-lg); background:var(--color-paper); text-align:center; cursor:pointer; }
 .tv-gate p{ font-family:var(--font-head); font-weight:900; font-size:min(8vw,7vh); }
+.tv-gate.phone .btn{ max-width:420px; }
 .tv-leave{ position:fixed; z-index:calc(var(--z-toast) + 6); top:var(--space-md); right:var(--space-md); cursor:pointer; background:var(--color-paper-2); }
 body.tv .tv-leave{ cursor:pointer; }

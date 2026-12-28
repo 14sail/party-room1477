@@ -4,7 +4,7 @@ import { S } from './state.js';
 import { esc } from '../shared/util.js';
 import { fc, hostPlays, info, isHost, myPid, nameOf, player, players, role, team, teamOf } from './data.js';
 import { avOf } from './look.js';
-import { curApp, curItem } from './catalog.js';
+import { curItem } from './catalog.js';
 import { avView, hostMeView, pickView, playerGameView } from './me.js';
 import { boardView } from './board.js';
 import { hostGameView } from './host.js';
@@ -66,7 +66,7 @@ function tabsFor() {
       ['setup', '設定'],
     ].concat(
       info().gift ? [['gift', '禮物']] : [],
-      hostPlays() ? [['me', `${myPid() ? avOf(myPid()) : ''}我`, !!(curApp() && curApp().phone)]] : [],
+      hostPlays() ? [['me', `${myPid() ? avOf(myPid()) : ''}我`, !!curItem()]] : [],
     );
   if (r === 'player' && myPid())
     return [
@@ -106,6 +106,8 @@ export function render() {
   $sound.hidden = !(role() === 'host' && !info().tv);
   $sound.classList.toggle('off', !S.hostSound);
   $sound.setAttribute('aria-pressed', S.hostSound);
+  const panel = $app.querySelector('.host-bar .score-panel');
+  const top = panel ? panel.scrollTop : 0;
   $app.innerHTML =
     (S.everOnline && !S.online ? '<p class="banner">連不上，先不能改</p>' : '') +
     (S.room && info().open === false ? '<p class="banner info">這場已經結束了</p>' : '') +
@@ -123,6 +125,10 @@ export function render() {
     const el = [...document.querySelectorAll('#tabs button,#app button')].find((b) => keyOf(b) === k);
     if (el) el.focus({ preventScroll: true });
   }
+  // 主持列的加分名單可以捲：點一個名字會重畫，要停在原來的位置
+  const again = $app.querySelector('.host-bar .score-panel');
+  if (again) again.scrollTop = top;
+  document.body.classList.toggle('has-bar', !!$app.querySelector('.host-bar'));
   document.body.classList.toggle('casting', role() === 'host' && !!fc());
 }
 

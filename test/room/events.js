@@ -5,7 +5,7 @@ import { $app, $focus, $invite, $sound } from './page.js';
 import { S } from './state.js';
 import { store, toast } from '../shared/util.js';
 import { Sfx, soundOn } from './sound.js';
-import { fc, role } from './data.js';
+import { fc, hostPlays, myPid, role } from './data.js';
 import { render } from './render.js';
 import { renderFocus } from './focus.js';
 import { act, change, form, introToGame, sure } from './actions.js';
@@ -37,9 +37,18 @@ addEventListener('keydown', (e) => {
   }
 });
 
+// 「下一步」按完會馬上換成別的動作：手快連點兩下，第二下不能算到新的那顆（同一顆連按可以，例如答對）
+let nextAct = '';
+let nextAt = 0;
+
 async function handleAct(b) {
   if (b.disabled) return;
   const k = b.dataset.act;
+  if (b.closest('.next')) {
+    if (k !== nextAct && Date.now() - nextAt < 500) return;
+    nextAct = k;
+    nextAt = Date.now();
+  }
   const d = b.dataset;
   const kk = k + (d.id || '');
   if (S.busy) {
@@ -73,7 +82,14 @@ async function handleAct(b) {
     S.busy = true;
     try {
       r = await (act[k] || APP_ACT[k])(d, b);
-      if (r !== false && isGo(k)) await introToGame();
+      if (r !== false && isGo(k)) {
+        await introToGame();
+        S.setOpen = null;
+        if (hostPlays() && myPid() && S.tab !== 'me') {
+          S.tab = 'me';
+          scrollTo(0, 0);
+        }
+      }
     } finally {
       S.busy = false;
     }

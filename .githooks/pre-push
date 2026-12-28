@@ -1,0 +1,27 @@
+#!/bin/sh
+# 推送前自動檢查：把「要推上去的那個 commit」匯出到暫存資料夾，跑它的 tools/regress.cjs。
+# 檢查 commit 而不是工作目錄，沒提交的修改才不會影響結果。
+# 每份 clone 要啟用一次：git config core.hooksPath .githooks
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+checked=" "
+while read -r lref sha rref rsha; do
+  case "$sha" in *[!0]*) ;; *) continue ;; esac      # 刪除遠端分支，沒有內容可查
+  case "$checked" in *" $sha "*) continue ;; esac
+  checked="$checked$sha "
+
+  if [ -n "$(git ls-tree -r --name-only --full-tree "$sha" -- backups)" ]; then
+    echo "✗ [OPS-07] 要推送的版本裡有 backups/（含密碼）。已停止推送。" >&2
+    exit 1
+  fi
+  mkdir "$tmp/$sha" || exit 1
+  git archive --format=tar -o "$tmp/$sha.tar" "$sha" && tar -xf "$tmp/$sha.tar" -C "$tmp/$sha" ||
+    { echo "✗ 匯出要檢查的版本失敗。已停止推送。" >&2; exit 1; }
+  echo "推送前檢查 $(git rev-parse --short "$sha")（$rref）" >&2
+  if ! (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; node "$tmp/$sha/tools/regress.cjs" >&2); then
+    echo "✗ 檢查沒過，已停止推送。修好、提交後再推。" >&2
+    exit 1
+  fi
+done
+exit 0

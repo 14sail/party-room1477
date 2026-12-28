@@ -17,7 +17,7 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 - 搬移時**只有 `firebaseConfig` 那 7 行不能覆蓋**：正式站連 `party-room1477`，測試站連 `party-room1477-test`。搬完確認：
   - 正式檔裡 `grep -c 'party-room1477-test'` 等於 `0`。
   - `diff test/<檔案> <檔案> | grep -c '^[<>]'` 等於 `14`（設定 7 行 × 兩邊），而且逐行看過只有那幾行。
-- 推之前跑 `node tools/regress.cjs`，失敗要修好才能推。
+- 推之前跑 `node tools/regress.cjs`，失敗要修好才能推。`git push` 時也會自動再跑一次（`.githooks/pre-push`），沒過就擋下。
 - 資料庫規則只有一份 `firebase-rules.json`，兩個專案部署同一份：`firebase deploy --only database --project <專案>`。Git Bash 裡要先 `export MSYS_NO_PATHCONV=1`。
 - 網址：正式 https://14sail.github.io/party-room1477/ ，測試 https://14sail.github.io/party-room1477/test/ 。
 

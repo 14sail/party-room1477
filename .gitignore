@@ -5,3 +5,4 @@ node_modules/
 .firebase/
 *.log
 20261217/
+.omc/

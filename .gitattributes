@@ -1,0 +1,2 @@
+# Windows 上也要用 LF，不然 sh 跑不動
+.githooks/* text eol=lf

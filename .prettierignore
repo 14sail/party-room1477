@@ -1,0 +1,6 @@
+test/shared/qrcode-lib.js
+**/*.html
+**/*.css
+**/*.md
+**/*.json
+.claude/

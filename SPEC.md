@@ -14,12 +14,36 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 ```
 
 - 一律先改 `test/` 底下的複本，推上去在測試網址驗證，再搬到正式站。
-- 搬移時**只有 `firebaseConfig` 那 7 行不能覆蓋**：正式站連 `party-room1477`，測試站連 `party-room1477-test`。搬完確認：
+- 程式放在頁面同名的資料夾與 `shared/`、`games/`，搬的時候頁面和資料夾一起搬，**只有 `config.js` 不搬**（正式站根目錄有自己的一份）。
+- 還沒拆檔的 `room.html`、`game.html` 設定寫在頁面裡，搬移時**只有 `firebaseConfig` 那 7 行不能覆蓋**：正式站連 `party-room1477`，測試站連 `party-room1477-test`。搬完確認：
   - 正式檔裡 `grep -c 'party-room1477-test'` 等於 `0`。
   - `diff test/<檔案> <檔案> | grep -c '^[<>]'` 等於 `14`（設定 7 行 × 兩邊），而且逐行看過只有那幾行。
+- **聚會當天不發布。** 頁面分成很多檔，手機可能存著舊的一部分（快取約 10 分鐘），剛發布時新舊會混在一起。
 - 推之前跑 `node tools/regress.cjs`，失敗要修好才能推。`git push` 時也會自動再跑一次（`.githooks/pre-push`），沒過就擋下。
 - 資料庫規則只有一份 `firebase-rules.json`，兩個專案部署同一份：`firebase deploy --only database --project <專案>`。Git Bash 裡要先 `export MSYS_NO_PATHCONV=1`。
 - 網址：正式 https://14sail.github.io/party-room1477/ ，測試 https://14sail.github.io/party-room1477/test/ 。
+
+### 檔案放哪裡
+
+不打包：瀏覽器直接讀原始檔（ES modules），改完存檔就是上線的樣子。
+
+| 位置 | 放什麼 |
+|---|---|
+| `*.html` | 只有骨架，載入樣式與 `main.js` |
+| `config.js` | 連哪個 Firebase 專案。正式站與測試站唯一不同的檔 |
+| `shared/` | 三個頁面共用：顏色與按鈕（`base.css`）、房間與管理入口的版面（`ui.css`）、小工具、圖示、音效、QR、Firebase、比手畫腳題庫 |
+| `admin/`、`charades/` | 各頁自己的程式，`main.js` 是進入點，`state.js` 是狀態（都放在 `S`） |
+| `games/<遊戲>/info.js` | 遊戲的名稱、玩法說明、對陣方式。`games/list.js` 是清單 |
+
+新增共用功能先看 `shared/` 有沒有，不要在各頁再寫一份。
+
+### 開頁測試
+
+`node tools/pages.cjs` 用假的資料庫開真的頁面，照情境按過一遍（要先 `npm install`、`npx playwright install chromium`）。
+
+- `node tools/pages.cjs charades admin`：只跑這幾個情境。情境在 `tools/pages/scenarios/`。
+- `node tools/pages.cjs --against=HEAD`：跟上次提交的版本逐畫面比對內容、樣式、聲音、資料庫。整理程式、不該改到畫面時用。
+- 測不到實機的聲音、全螢幕、網路快取。這些要用手機試。
 
 ---
 
@@ -32,7 +56,7 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 | 輸入框字級 | **≥ 16px**，包括時間、數字這類小欄位。iPhone Safari 在小於 16px 的欄位打字會自動放大整頁 |
 | 輸入框 | `min-height: 44px`。**核取方塊要排除**（`input[type=checkbox]{min-height:0}`），否則會被撐成大方塊；觸控範圍改由包住它的整列提供（`.chk-row` / `.split-row`，整列 `min-height:44px`） |
 | 按下回饋 | 每個可點元素都要有 `:active` 變色。**一律用顏色，不要用會改變版面的 transform** |
-| iOS 的坑 | iOS Safari 只有在 document 有 touch 監聽時才會套用 `:active`。每個檔案都要有一行 `document.addEventListener('touchstart', function(){}, {passive:true})`，否則所有按下效果在 iPhone 上都不會出現 |
+| iOS 的坑 | iOS Safari 只有在 document 有 touch 監聽時才會套用 `:active`。`shared/util.js` 已經加了（`room.html` 還是自己寫一行），否則所有按下效果在 iPhone 上都不會出現 |
 | 點擊延遲 | `button, a, label, summary { touch-action: manipulation }` |
 | 焦點 | `button:focus-visible` 等要有外框。用 `:focus-visible` 不是 `:focus`，滑鼠點按才不會跳框 |
 | 減少動態 | 每個檔案都要有 `@media (prefers-reduced-motion: reduce)` 區塊 |

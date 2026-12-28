@@ -1,0 +1,67 @@
+// 計分與設定：加分、扣分、自訂、復原、換第一名、改名、隊伍、小隊長、分隊動畫、斷線
+const { ROOM, seed, openHost, openPlayer, openTv } = require('../room-setup.cjs');
+module.exports = async (w) => {
+  seed(w);
+  const host = await openHost(w);
+  const tv = await openTv(w);
+  const ann = await openPlayer(w, 'ann');
+  const room = () => w.db.data.rooms[ROOM];
+  await w.snap('開場');
+  await host.tap('[data-tab=game]');
+  await host.act('fcGo', { id: 'board' });
+  await host.tap('[data-tab=score]');
+  await host.act('row', { id: 'p:p1' });
+  await w.snap('加分鍵');
+  await host.act('score', { d: 100 });
+  await w.snap('加分');
+  await w.tick(2000);
+  await w.snap('換第一名');
+  await w.tick(5000);
+  await host.act('row', { id: 't:t1' });
+  await host.act('padSign', { d: -1 });
+  await host.type('[data-draft=pad]', '３０');
+  await host.tap('送出');
+  if (!Object.values(room().log).some((l) => l.k === 't' && l.to === 't1' && l.d === -30))
+    throw new Error('自訂扣分沒寫對');
+  await w.snap('整隊扣分');
+  await host.sure('undo');
+  await w.tick(7000);
+  await w.snap('復原');
+
+  await host.tap('[data-tab=setup]');
+  await host.act('renameStart', { id: 'p4' });
+  await host.type('#f-rename', '大衛');
+  await host.tap('存');
+  await host.sees('大衛');
+  await host.sure('release', { id: 'p2' });
+  await host.choose('[data-act-change=cap][data-id=t1]', 'p2');
+  await host.act('setTeam', { id: 'p3', key: 't1' });
+  await host.type('[data-draft=tnt0]', '火隊');
+  await host.tap('[data-form=teamName][data-id=t0] button');
+  await w.snap('設定');
+  await host.act('setTeam', { id: 'p3', key: 't0' });
+  await ann.act('capOrd', { id: 'p1', d: 1 });
+  if (room().teams.t0.ord !== 'p3,p1') throw new Error('出場順序沒存到');
+  await w.snap('小隊長排順序');
+  await host.act('teamCount', { d: 3 });
+  await host.act('drawTeams');
+  await w.tick(700);
+  await w.snap('全員到齊');
+  await w.tick(2500);
+  await w.snap('點名');
+  await w.tick(8000);
+  await tv.sees('分好了！');
+  await w.snap('分好了');
+  await ann.tap('[data-fc=close]');
+  await w.snap('玩家關掉投影');
+  await host.sure('dropPlayer', { id: 'p3' });
+  await host.act('teamCount', { d: 0 });
+  await w.snap('不分隊');
+
+  await host.setOnline(false);
+  await host.sees('連不上');
+  await host.act('teamCount', { d: 2 });
+  await host.sees('沒有網路，還沒存');
+  if (room().teams) throw new Error('斷線還寫進去了');
+  await host.setOnline(true);
+};

@@ -1,0 +1,78 @@
+// 主持人的遊戲分頁：排遊戲、新增實體遊戲、投影、白板、電視配色、交換禮物、沒有電視的房間
+const { ROOM, seed, openHost, openPlayer, openTv } = require('../room-setup.cjs');
+module.exports = async (w) => {
+  seed(w);
+  const room = () => w.db.data.rooms[ROOM];
+  room().info.gift = true;
+  room().info.hide = 'a:rice';
+  const host = await openHost(w);
+  const tv = await openTv(w);
+  const ann = await openPlayer(w, 'ann');
+  await host.tap('[data-tab=game]');
+  await host.notSees('米有那麼簡單');
+  await w.snap('遊戲庫');
+  await host.act('addGame', { id: 'l:ox' });
+  await host.act('addGame', { id: 'l:ball' });
+  await host.act('newGame', { d: 1 });
+  await host.type('#f-ng', '大風吹');
+  await host.type('[data-draft=ngLines]', '第一句\n第二句');
+  await w.snap('新增遊戲');
+  await host.tap('新增並加入');
+  await host.sees('大風吹');
+  await host.act('moveGame', { id: 2, d: -1 });
+  await host.act('dropGame', { id: 1 });
+  await w.snap('排好的遊戲');
+  await host.act('startGame', { id: 'l:ox' });
+  await host.act('fcGo', { id: 'intro' });
+  await w.tick(2000);
+  await w.snap('實體遊戲說明');
+  await host.act('fcGo', { id: 'game' });
+  await host.act('row', { id: 'g:t:t0' });
+  await host.act('score', { d: 250 });
+  await w.snap('實體遊戲加分');
+  await w.tick(7000);
+  await host.act('startGame', { id: 'l:ball' });
+  await host.act('setMode', { id: 'team' });
+  await host.sure('endGame');
+
+  await host.act('fcGo', { id: 'text' });
+  await host.type('#f-board', '大家集合\n吃蛋糕了');
+  await tv.sees('吃蛋糕了');
+  await ann.sees('吃蛋糕了');
+  await w.snap('白板');
+  await host.page.click('label:has([data-act-change=pull])');
+  await w.tick(100);
+  await ann.notSees('吃蛋糕了');
+  await host.act('watch');
+  await w.snap('主持人預覽');
+  await host.tap('[data-fc=close]');
+  for (const id of ['black', 'bright', 'amber', 'cyan', 'neon']) {
+    await host.act('setTheme', { id });
+    await w.snap('配色 ' + id);
+  }
+  await host.act('fcGo', { id: 'qr' });
+  await w.snap('入場 QR');
+  await host.act('fcEnd');
+
+  await ann.tap('[data-tab=gift]');
+  await ann.type('#f-gift', '冬天的好朋友');
+  await w.snap('寫禮物');
+  await ann.tap('送出');
+  await ann.sees('等主持人公布');
+  await w.edit((d) => (d.rooms[ROOM].gifts.p2 = '會發光'));
+  await host.tap('[data-tab=gift]');
+  await w.snap('收禮物');
+  await host.act('giftOpen', { d: 1 });
+  await tv.sees('冬天的好朋友');
+  await host.act('giftName', { id: 'p1', d: 1 });
+  await tv.sees('小安 送的');
+  await w.snap('公布禮物');
+  await host.act('giftOpen', { d: 0 });
+  await host.sure('giftClear', { id: 'p2' });
+  await host.tap('[data-tab=setup]');
+  await host.page.click('label:has([data-act-change=tv])');
+  await w.tick(100);
+  await host.tap('#sound');
+  await host.tap('[data-tab=game]');
+  await w.snap('沒有電視');
+};

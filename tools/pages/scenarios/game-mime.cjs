@@ -1,0 +1,37 @@
+// 手忙腳亂：兩隊各比一次、時間到自動記分、換回合、自己加題目
+const { startGame, endGame } = require('../room-setup.cjs');
+module.exports = async (w) => {
+  const g = await startGame(w, 'mime');
+  await g.host.type('[data-draft=bank]', '自訂題目一 自訂題目二');
+  await g.host.tap('存題目');
+  await g.host.act('mmLen', { d: 60 });
+  await w.snap('準備');
+  await g.host.act('mmStart');
+  await w.snap('倒數');
+  await w.tick(3200);
+  await g.host.act('mmRight');
+  await g.host.act('mmRight');
+  await g.host.act('mmPass');
+  await w.snap('進行中');
+  await w.tick(52000, true);
+  await w.tick(1000);
+  await w.snap('最後十秒');
+  await w.tick(9000);
+  await g.host.sees('時間到', '答對 2 題');
+  if (g.play().res['1_t0'] !== 2) throw new Error('答對數沒記下來');
+  await w.snap('時間到');
+  await g.host.act('mmNext');
+  await g.host.act('mmStart');
+  await w.tick(3200);
+  await g.host.act('mmRight');
+  await g.host.sure('mmEnd');
+  await w.tick(400);
+  await w.snap('第二隊結束');
+  await g.host.act('mmTeam', { key: 't0' });
+  await w.tick(400);
+  await g.tv.sees('紅隊 贏！');
+  await w.snap('分出勝負');
+  await g.host.act('mmRound', { d: 1 });
+  await g.host.sure('mmReset');
+  await endGame(w, g, ['extra']);
+};

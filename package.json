@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "只有開發用的工具，網站本身不需要安裝任何東西",
+  "scripts": {
+    "check": "node tools/regress.cjs",
+    "pages": "node tools/pages.cjs"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

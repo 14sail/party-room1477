@@ -1,0 +1,26 @@
+/* 管理入口專用 */
+section + section{ margin-top:var(--space-xl); }
+.check{ display:flex; align-items:center; gap:var(--space-sm); min-height:44px; cursor:pointer; }
+.sub{ margin:var(--space-md) 0 0; font-weight:700; }
+.checks{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 var(--space-sm); }
+.item{ display:flex; align-items:center; gap:var(--space-xs); min-height:64px; padding-block:var(--space-xs); border-bottom:1px solid var(--color-rule); }
+.toast{ z-index:var(--z-toast); }
+/* QR：一定是白底黑點，掃描器才認得 */
+.qr{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-md); align-items:center; }
+.qr-svg{ width:132px; height:132px; border-radius:var(--radius); }
+.qr .url{ font-size:var(--text-sm); color:var(--color-ink-2); overflow-wrap:anywhere; }
+.qr .acts{ margin-top:var(--space-sm); }
+@media (max-width:420px){ .qr{ grid-template-columns:minmax(0,1fr); justify-items:start; } .qr-svg{ width:min(220px,70vw); height:auto; aspect-ratio:1; } }
+.room{ display:flex; align-items:center; gap:var(--space-sm); width:100%; min-height:72px; padding:var(--space-sm) var(--space-md); background:var(--color-paper-2); border:1px solid var(--color-rule); border-radius:var(--radius); text-align:left; cursor:pointer; }
+.room + .room{ margin-top:var(--space-sm); }
+.room .who{ flex:1; min-width:0; }
+.room .who b{ display:block; font-family:var(--font-head); font-weight:900; font-size:var(--text-lg); overflow-wrap:anywhere; }
+.room.off{ opacity:.75; }
+.back{ display:inline-flex; align-items:center; gap:4px; margin:0 0 var(--space-sm) calc(-1 * var(--space-xs)); text-decoration:none; }
+.lines{ white-space:pre-line; }
+@media (hover:hover){
+  .btn:hover:not(:disabled),.tab:hover,.room:hover{ background:var(--color-paper-3); color:var(--color-ink); }
+  .btn.go:hover:not(:disabled){ background:var(--color-accent-2); color:var(--color-accent-ink); }
+}
+button.btn:active:not(:disabled),button.btn.go:active:not(:disabled),button.room:active{ background:var(--color-accent-2); color:var(--color-accent-ink); }
+@media (min-width:700px){ :root{ --text-title:3.5rem; } }

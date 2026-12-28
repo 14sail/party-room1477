@@ -12,7 +12,9 @@
 | `test/*.html` | 各自的測試複本，只有 `firebaseConfig` 不同 |
 | `game-sfx/`、`game-chars/` | 音效與角色圖（`game-chars/px/` 是 CC0，授權見裡面的 LICENSE.txt） |
 | `firebase-rules.json` | 資料庫規則，正式與測試兩個專案部署同一份 |
+| `test/` 的 `config.js`、`shared/`、`admin/`、`charades/`、`games/` | 拆出來的程式與樣式，哪個檔放什麼見 `SPEC.md` 第 1 節。正式站發布時才會有同樣的資料夾 |
 | `tools/regress.cjs` | 回歸檢查 |
+| `tools/pages.cjs` | 開頁測試：用假資料庫把頁面按過一遍，可跟舊版逐畫面比對 |
 | `.claude/agents/` | 代理團隊的角色檔 |
 | `.claude/hooks/` | 自動把關，設定在 `.claude/settings.json`：`lock-production` 鎖正式站與紀念版、`regress-after-edit` 改完就檢查、`reveal-in-vscode` 改完在 VS Code 跳到改動處、`before-done` 收工前提醒檢查與記錄 |
 | `.githooks/pre-push` | 推送前自動跑回歸檢查，沒過就擋下。每份 clone 要啟用一次：`git config core.hooksPath .githooks` |
@@ -28,10 +30,10 @@
 ## 每次改動的固定動作
 
 1. 改 `test/` 底下的檔案，不要直接改正式站
-2. 跑 `node tools/regress.cjs`，失敗要修好才能推；再照 `ISSUES.md` 的「手動回歸」檢查這次動到的領域
+2. 跑 `node tools/regress.cjs` 和 `node tools/pages.cjs`，失敗要修好才能推；再照 `ISSUES.md` 的「手動回歸」檢查這次動到的領域
 3. 改到顏色就算對比（小字 4.5:1）；改到可點元素就確認 44px
 4. 推測試站 → 使用者驗證 → 搬正式站
-5. 搬正式站時保留原本的 `firebaseConfig`，搬完 `regress.cjs` 要沒有失敗，`diff` 差異為 14 行
+5. 搬正式站時保留原本的 `firebaseConfig`，搬完 `regress.cjs` 要沒有失敗。拆過檔的頁面搬 `config.js` 以外的全部；沒拆的 `diff` 差異為 14 行。聚會當天不發布
 6. 改了 `firebase-rules.json` 就兩個專案都部署
 7. 修了新的問題，就在 `ISSUES.md` 加一條；同一個問題第二次出現，要升級成 `regress.cjs` 的檢查或共用函式，不要只是再修一次
 

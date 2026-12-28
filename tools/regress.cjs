@@ -4,7 +4,7 @@
 // 每一項對應 ISSUES.md 的編號；這裡抓得到的是「會用字面看出來」的問題，
 // 抓不到的（要實機、要看畫面的）列在 ISSUES.md 的「手動回歸」。
 // 失敗（✗）要修好才能推；注意（!）要看過、確定是故意的。
-const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const has = f => fs.existsSync(path.join(ROOT, f));
@@ -13,35 +13,67 @@ const bad = (id, msg) => { fail++; console.log('✗ [' + id + '] ' + msg); };
 const note = (id, msg) => { warn++; console.log('! [' + id + '] ' + msg); };
 const ok = msg => console.log('✓ ' + msg);
 
+// 一個站＝根目錄（正式）或 test/（測試）：頁面加上這幾個資料夾裡的程式與樣式
+const DIRS = ['shared', 'room', 'games', 'admin', 'charades'];
+const walk = d => !has(d) ? [] : fs.readdirSync(path.join(ROOT, d), {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : /\.(js|css)$/.test(e.name) ? [d + '/' + e.name] : []);
 const PAGES = fs.readdirSync(path.join(ROOT, 'test')).filter(f => f.endsWith('.html'));
-const ALL = [...PAGES.filter(has), ...PAGES.map(f => 'test/' + f)];
+const site = base => [...PAGES.map(f => base + f), base + 'config.js', ...DIRS.flatMap(d => walk(base + d))].filter(has);
+const ALL = [...site(''), ...site('test/')];
 const KEYS = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
 const scripts = s => [...s.matchAll(/<script( type="module")?>([\s\S]*?)<\/script>/g)].map(m => ({mod: !!m[1], code: m[2]}));
+const codeOf = f => f.endsWith('.js') ? [{mod: true, code: rd(f)}] : f.endsWith('.html') ? scripts(rd(f)) : [];
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1').replace(/<!--[\s\S]*?-->/g, '');
 
 // ---- OPS-09 語法 ----
 {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'regress-')); let n = 0;
-  for(const f of ALL) scripts(rd(f)).forEach((b, i) => {
-    const out = path.join(dir, path.basename(f) + '_' + i + (b.mod ? '.mjs' : '.js')); fs.writeFileSync(out, b.code); n++;
-    try{ cp.execFileSync(process.execPath, ['--check', out], {stdio: 'pipe'}); }
-    catch(e){ bad('OPS-09', f + ' 第 ' + (i + 1) + ' 個 <script> 語法錯誤：' + String(e.stderr).split('\n').slice(0, 4).join(' ')); }
+  let n = 0;
+  for(const f of ALL) codeOf(f).forEach((b, i) => {
+    n++;
+    const r = cp.spawnSync(process.execPath, ['--input-type=' + (b.mod ? 'module' : 'commonjs'), '--check', '-'], {input: b.code, encoding: 'utf8'});
+    if(r.status !== 0) bad('OPS-09', f + (f.endsWith('.html') ? ' 第 ' + (i + 1) + ' 個 <script>' : '') + ' 語法錯誤：' + String(r.stderr).split('\n').slice(0, 4).join(' '));
   });
-  ok('語法檢查 ' + n + ' 個 <script>');
+  ok('語法檢查 ' + n + ' 段程式');
 }
 
-// ---- OPS-01 正式站不能帶測試設定；正式站與測試站除了設定以外要一樣 ----
+// ---- OPS-11 引用的檔案與名稱都要在。大小寫也要一樣：Windows 不分，GitHub Pages 分 ----
 {
-  const norm = s => s.replace(/\r/g, '').split('\n').filter(l => !l.includes('這是測試專案'))
-    .map(l => { for(const k of KEYS) l = l.replace(new RegExp('(' + k + ': ")[^"]+(")'), '$1*$2'); return l; }).join('\n');
-  for(const f of PAGES.filter(has)){
-    const p = rd(f), t = rd('test/' + f);
-    if(p.includes('party-room1477-test')) bad('OPS-01', f + '（正式站）裡出現 party-room1477-test');
-    if(!p.includes('"party-room1477"')) bad('OPS-01', f + '（正式站）沒有指向正式專案 party-room1477');
-    if(!t.includes('party-room1477-test')) bad('OPS-01', 'test/' + f + ' 沒有指向測試專案');
-    if(norm(p) !== norm(t)) note('OPS-01', f + ' 跟測試站除了設定以外還有差異（測試站有還沒搬的改動，或正式站被單獨改過）');
+  const files = new Set(ALL);
+  const at = (f, to) => path.posix.normalize(path.posix.dirname(f) + '/' + to);
+  for(const f of ALL.filter(f => !f.endsWith('.css'))){
+    const s = rd(f);
+    const refs = f.endsWith('.html') ? [...s.matchAll(/<(?:script[^>]* src|link rel="stylesheet" href)="(?!https?:)([^"]+)"/g)].map(m => ['', m[1]])
+      : [...s.matchAll(/^(?:import\s*|(?:import|export)\s+([^;'"=]*?)\s*from\s*)['"](\.[^'"]+)['"]/gm)].map(m => [m[1] || '', m[2]]);
+    for(const [names, to] of refs){
+      const t = at(f, to);
+      if(!files.has(t)){ bad('OPS-11', f + ' 引用的 ' + to + ' 不存在（大小寫也要一樣）'); continue; }
+      const out = rd(t);
+      if(/^[\w$]/.test(names) && !/^export default /m.test(out)) bad('OPS-11', f + ' 引用 ' + to + '，但它沒有 export default');
+      for(const n of ((names.match(/\{([^}]*)\}/) || [])[1] || '').split(',').map(x => x.trim().split(/\s+as\s+/)[0]).filter(Boolean))
+        if(!new RegExp('^export (?:async )?(?:function|const|let|class) ' + n.replace(/\$/g, '\\$') + '(?![\\w$])', 'm').test(out) && ![...out.matchAll(/^export (?:const )?\{([^}]*)\}/gm)].some(m => m[1].split(',').map(x => x.trim()).includes(n)))
+          bad('OPS-11', f + ' 要的 ' + n + '，' + t + ' 沒有匯出');
+    }
   }
-  const noProd = PAGES.filter(f => !has(f)); if(noProd.length) note('OPS-01', '只有測試站有、正式站沒有：' + noProd.join('、'));
+  ok('檔案引用檢查');
+}
+
+// ---- OPS-01 正式站不能帶測試設定；正式站與測試站除了 config.js 以外要一樣 ----
+{
+  const lf = f => rd(f).replace(/\r/g, '');
+  // 還沒拆檔的頁面，設定寫在頁面裡
+  const norm = s => s.split('\n').filter(l => !l.includes('這是測試專案'))
+    .map(l => { for(const k of KEYS) l = l.replace(new RegExp('(' + k + ': ")[^"]+(")'), '$1*$2'); return l; }).join('\n');
+  const inline = f => /apiKey: "/.test(rd(f));
+  for(const f of site('')){
+    if(rd(f).includes('party-room1477-test')) bad('OPS-01', f + '（正式站）裡出現 party-room1477-test');
+    if((f === 'config.js' || inline(f)) && !/"party-room1477"/.test(rd(f))) bad('OPS-01', f + '（正式站）沒有指向正式專案 party-room1477');
+    if(f.endsWith('.html') && !inline(f) && /<script type="module" src/.test(rd(f)) && !has('config.js')) bad('OPS-01', f + '（正式站）已經拆檔，但根目錄沒有 config.js');
+  }
+  for(const f of site('test/')) if((f === 'test/config.js' || inline(f)) && !rd(f).includes('party-room1477-test')) bad('OPS-01', f + ' 沒有指向測試專案');
+  // 只有一格寫錯（例如只有 databaseURL）也要抓到，寫在哪個檔都一樣
+  for(const f of site('test/')) if(/party-room1477(-default-rtdb|\.firebase|")/.test(rd(f))) bad('OPS-01', f + '（測試站）裡出現正式專案的設定');
+  const pages = new Set([...site(''), ...site('test/').map(f => f.slice(5))]); pages.delete('config.js');
+  const differ = [...pages].filter(f => !has(f) || !has('test/' + f) || norm(lf(f)) !== norm(lf('test/' + f)));
+  if(differ.length) note('OPS-01', differ.length + ' 個檔正式站跟測試站不一樣（還沒搬的改動，或正式站被單獨改過）：' + differ.slice(0, 5).join('、') + (differ.length > 5 ? '…' : ''));
   ok('正式站設定檢查');
 }
 
@@ -66,8 +98,9 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\
 
 // ---- 逐頁的字面檢查 ----
 // game.html 是 12/17 紀念版、不再改，只做上面的語法與設定檢查
-for(const f of ALL.filter(f => !/(^|\/)game\.html$/.test(f))){
-  const s = rd(f), code = stripComments(scripts(s).map(b => b.code).join('\n')), html = stripComments(s);
+// qrcode-lib.js 是別人的壓縮檔，也略過
+for(const f of ALL.filter(f => !/(^|\/)(game\.html|qrcode-lib\.js)$/.test(f))){
+  const s = rd(f), code = stripComments(codeOf(f).map(b => b.code).join('\n')), html = stripComments(s);
   // UI-10 不用 emoji
   const emo = html.match(/\p{Extended_Pictographic}/gu);
   if(emo) bad('UI-10', f + ' 有 emoji：' + [...new Set(emo)].join(' '));
@@ -91,7 +124,7 @@ for(const f of ALL.filter(f => !/(^|\/)game\.html$/.test(f))){
   // AV-04 iOS 上 cancel 後馬上 speak 會被吞掉
   if(/speechSynthesis\.cancel\(\);\s*speechSynthesis\.speak/.test(code)) bad('AV-04', f + ' cancel() 後馬上 speak()');
   // AV-03 音效被語音打斷後要接回，不能看到沒在跑就放棄
-  if(/function play\([^)]*\)\{\s*if\([^\n]*ctx\.state !== 'running'\)\s*return/.test(code))
+  if(/function play\([^)]*\)\s*\{\s*if\s*\([^\n]*ctx\.state !== 'running'\)\s*return/.test(code))
     (/speechSynthesis/.test(code) ? bad : note)('AV-03', f + ' 音效在通道被打斷時直接放棄（有語音的頁一定要先 resume 再播；沒語音的頁遇到來電、通知也可能被打斷）');
   if(/speechSynthesis/.test(code) && /AudioContext/.test(code) && !/\.resume\(/.test(code)) bad('AV-03', f + ' 同時用語音與音效，但沒有接回音效通道的程式');
 }

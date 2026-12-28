@@ -1,0 +1,51 @@
+/* 三個頁面共用：顏色與字級（token）、按鈕、頁首、提示。改這裡三頁都會變。
+   載入順序：base.css，再來 ui.css（房間與管理入口），最後是各頁自己的樣式 */
+:root{
+  color-scheme:dark;
+  --space-xs:8px; --space-sm:12px; --space-md:16px; --space-lg:24px; --space-xl:40px;
+  --text-sm:0.875rem; --text-md:1rem; --text-lg:1.25rem; --text-xl:1.5rem; --text-title:2.5rem; --text-score:2.75rem;
+  --color-paper:oklch(14% 0.04 312); --color-paper-2:oklch(18.5% 0.042 312); --color-paper-3:oklch(23% 0.045 312);
+  --color-ink:oklch(95% 0.014 315); --color-ink-2:oklch(87% 0.018 315); --color-muted:oklch(71% 0.024 315);
+  --color-rule:oklch(34% 0.05 312);
+  --color-accent:oklch(66% 0.215 40); --color-accent-2:oklch(88% 0.195 115); --color-accent-ink:oklch(14% 0.04 312);
+  --color-error:oklch(76% 0.14 27);
+  --color-crt-r:oklch(63% 0.24 25); --color-crt-g:oklch(80% 0.25 140); --color-crt-b:oklch(60% 0.24 265); --color-crt-c:oklch(78% 0.14 200);
+  --color-shade:oklch(8% 0.02 315);
+  --font-head:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-body:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  --font-figure:"Silkscreen",ui-monospace,monospace;
+  --radius:4px; --bar:2px;
+  --z-stick:20; --z-toast:50;
+}
+*,*::before,*::after{ box-sizing:border-box; }
+html,body{ overflow-x:clip; }
+body{ margin:0; background:var(--color-paper); color:var(--color-ink); font-family:var(--font-body); font-size:var(--text-md); line-height:1.55; -webkit-text-size-adjust:100%; caret-color:var(--color-accent-2); }
+::selection{ background:var(--color-accent-2); color:var(--color-accent-ink); }
+ol,ul{ list-style:none; }
+button,label{ touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+svg{ display:block; flex:none; }
+[hidden]{ display:none !important; }
+.mast{ position:relative; background:var(--color-paper-2); padding-top:env(safe-area-inset-top); }
+.mast::after{ content:""; position:absolute; inset:0; pointer-events:none; background-image:repeating-linear-gradient(to bottom,transparent 0 2px,color-mix(in oklab,var(--color-shade) 22%,transparent) 2px 3px); }
+.bars{ display:flex; height:8px; }
+.bars i{ flex:1; background:var(--color-ink); }
+.bars i:nth-child(2){ background:var(--color-accent-2); }
+.bars i:nth-child(3){ background:var(--color-crt-c); }
+.bars i:nth-child(4){ background:var(--color-crt-g); }
+.bars i:nth-child(5){ background:var(--color-accent); }
+.bars i:nth-child(6){ background:var(--color-crt-b); }
+main{ padding-block:var(--space-lg) calc(var(--space-xl) + env(safe-area-inset-bottom)); }
+.soft{ color:var(--color-muted); }
+.small{ font-size:var(--text-sm); }
+.banner{ padding:var(--space-sm) var(--space-md); margin-bottom:var(--space-md); border:var(--bar) solid var(--color-error); color:var(--color-error); border-radius:var(--radius); font-weight:700; }
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:var(--space-xs); min-height:48px; min-width:48px; padding:var(--space-xs) var(--space-md); background:transparent; color:var(--color-ink); border:var(--bar) solid var(--color-muted); border-radius:var(--radius); font-weight:700; cursor:pointer; white-space:nowrap; }
+.btn.go{ background:var(--color-accent); color:var(--color-accent-ink); border-color:var(--color-ink); box-shadow:4px 4px 0 var(--color-accent-2); }
+.btn.warn{ border-color:var(--color-error); color:var(--color-error); }
+.btn.full{ width:100%; }
+.btn.sm{ min-height:44px; padding-inline:var(--space-sm); }
+.acts{ display:flex; flex-wrap:wrap; gap:var(--space-sm); margin-top:var(--space-md); }
+.fld{ display:block; }
+.fld > span{ display:block; margin-bottom:var(--space-xs); font-weight:700; }
+.toast{ position:fixed; z-index:calc(var(--z-toast) + 5); left:16px; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); max-width:440px; margin-inline:auto; padding:var(--space-sm) var(--space-md); background:var(--color-ink); color:var(--color-accent-ink); border-radius:var(--radius); font-weight:700; text-align:center; pointer-events:none; }
+.toast:empty{ padding:0; }
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{ animation:none !important; transition:none !important; } }

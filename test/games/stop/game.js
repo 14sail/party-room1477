@@ -225,7 +225,7 @@ APPS.stop = {
       const [pp, pn, pc] = seen.split('|');
       if (p === 'cd' && num !== pn) Sfx.play('tap');
       else if (p === 'run' && pp === 'cd') Sfx.play('bell');
-      else if (p === 'run' && num !== pn && num !== '？') Sfx.play('tap', 0.5);
+      else if (p === 'run' && num !== pn && num !== '?') Sfx.play('tap', 0.5);
       if (p === 'run' && String(n) !== pc && pc !== undefined && pp === 'run') Sfx.play('ding', 0.6);
       if (p === 'open' && pp !== 'open') Sfx.play('fanfare');
     }

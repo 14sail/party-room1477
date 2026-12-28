@@ -16,8 +16,8 @@ function history(file){
       const i = b.input || {};
       if(/^(Edit|Write)$/.test(b.name) ? /\.html$|firebase-rules\.json$/.test(i.file_path || '')
         : /^(Bash|PowerShell)$/.test(b.name) ? /\.html|firebase-rules/.test(i.command || '') && /sed -i|>|\bcp\b|\bmv\b|write|Set-Content|Copy-Item/i.test(i.command)
-        : b.name === 'Agent' && /^dev-/.test(i.subagent_type || '')){ edited = true; checked = false; }
-      if((b.name === 'Agent' && i.subagent_type === 'checker') || (b.name === 'Skill' && /ponytail-review|code-review/.test(i.skill || ''))) checked = true;
+        : b.name === 'Agent' && /^(後端|前端|介面)$/.test(i.subagent_type || '')){ edited = true; checked = false; }
+      if((b.name === 'Agent' && i.subagent_type === '檢查') || (b.name === 'Skill' && /ponytail-review|code-review/.test(i.skill || ''))) checked = true;
     }
   }
   return {edited, checked};
@@ -41,7 +41,7 @@ process.stdin.on('end', () => {
   const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools/regress.cjs')], {encoding: 'utf8'});
   if(r.status !== 0) todo.push('回歸檢查沒過，先修好：\n' + r.stdout.split('\n').filter(l => l.startsWith('✗')).join('\n'));
   else fs.writeFileSync(stamp, hash);   // 沒過就不記，下次還要再擋
-  if(!checked) todo.push('這份改動還沒檢查過。跨領域、動到規則或寫入的，派 checker 檢查相關領域，再用 ponytail:ponytail-review 找多餘的程式。改文案、調顏色這類小改動可以跳過，但要跟使用者說沒有另外檢查。');
+  if(!checked) todo.push('這份改動還沒檢查過。跨領域、動到規則或寫入的，派「檢查」看相關領域，再用 ponytail:ponytail-review 找多餘的程式。改文案、調顏色這類小改動可以跳過，但要跟使用者說沒有另外檢查。');
   if(!git('diff', 'origin/main', '--', 'ISSUES.md')) todo.push('如果這次是修問題，在 ISSUES.md 加一條（症狀、根因、做法、回歸）。不是修問題就略過。');
   if(todo.length) process.stdout.write(JSON.stringify({decision: 'block', reason: '[收工前把關] 如果工作還沒做完、正在等使用者回答，照常結束這一輪即可。否則先處理：\n- ' + todo.join('\n- ')}));
 });

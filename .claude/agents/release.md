@@ -1,5 +1,5 @@
 ---
-name: release
+name: 發布
 description: 發布。使用者在測試站驗收、明確同意上正式站之後才使用：搬正式站、部署規則、確認上線。
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---

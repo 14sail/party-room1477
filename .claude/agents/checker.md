@@ -1,5 +1,5 @@
 ---
-name: checker
+name: 檢查
 description: 檢查，不改檔案。開發完成後、推測試站之前使用。派工時指定一個領域：資料與規則、程式邏輯、UI、音訊與裝置；多個領域可以同時各派一個。
 tools: Read, Grep, Glob, Bash
 ---

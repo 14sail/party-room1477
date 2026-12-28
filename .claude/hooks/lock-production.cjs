@@ -1,4 +1,4 @@
-// 鎖正式站（PreToolUse hook）：根目錄的頁面只有 release 代理能改；紀念版 game.html（含測試版）誰都不能改。
+// 鎖正式站（PreToolUse hook）：根目錄的頁面只有「發布」代理能改；紀念版 game.html（含測試版）誰都不能改。
 // shortcut: 指令只認得常見的寫檔方式（>、sed -i、cp、mv、rm、tee、git checkout、PowerShell 寫檔），
 //           自己寫程式改檔擋不到；要完全擋住得改用檔案權限。
 const path = require('path');
@@ -8,8 +8,8 @@ function check(file, cwd, agent){
   const p = file.replace(/^\/([a-z])\//i, '$1:/');
   const rel = path.relative(ROOT, path.resolve(cwd, p)).replace(/\\/g, '/').toLowerCase();
   if(rel === 'game.html' || rel === 'test/game.html') return rel + ' 是 12/17 紀念版，不能再改。';
-  if(/^[\w-]+\.html$/.test(rel) && agent !== 'release')
-    return rel + ' 是正式站，只有 release 代理能改。請改 test/' + rel + '，使用者在測試站驗收同意後再派 release 搬。';
+  if(/^[\w-]+\.html$/.test(rel) && agent !== '發布')
+    return rel + ' 是正式站，只有「發布」代理能改。請改 test/' + rel + '，使用者在測試站驗收同意後再派「發布」搬。';
   return null;
 }
 

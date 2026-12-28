@@ -65,7 +65,8 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\
 }
 
 // ---- 逐頁的字面檢查 ----
-for(const f of ALL){
+// game.html 是 12/17 紀念版、不再改，只做上面的語法與設定檢查
+for(const f of ALL.filter(f => !/(^|\/)game\.html$/.test(f))){
   const s = rd(f), code = stripComments(scripts(s).map(b => b.code).join('\n')), html = stripComments(s);
   // UI-10 不用 emoji
   const emo = html.match(/\p{Extended_Pictographic}/gu);

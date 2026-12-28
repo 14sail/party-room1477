@@ -14,6 +14,7 @@
 | `firebase-rules.json` | 資料庫規則，正式與測試兩個專案部署同一份 |
 | `tools/regress.cjs` | 回歸檢查 |
 | `.claude/agents/` | 代理團隊的角色檔 |
+| `.claude/hooks/` | 自動把關，設定在 `.claude/settings.json`：`lock-production` 鎖正式站與紀念版、`regress-after-edit` 改完就檢查、`before-done` 收工前提醒檢查與記錄 |
 | `.githooks/pre-push` | 推送前自動跑回歸檢查，沒過就擋下。每份 clone 要啟用一次：`git config core.hooksPath .githooks` |
 
 - Firebase 專案：正式 `party-room1477`、測試 `party-room1477-test`（都在新加坡機房、免費方案）。
@@ -51,7 +52,7 @@
 - 跨領域、新遊戲、動到規則或寫入：派工，只派用得到的角色。
 
 **流程**
-1. 主導問清楚需求，寫成短規格。**使用者同意才開工。**
+1. 主導用 `grilling` 跟使用者對齊需求，寫成短規格。**使用者同意才開工。**
 2. 開發照「後端 → 前端 → UI」**一個做完再派下一個**。遊戲都在 `room.html` 同一個檔，同時改會互相蓋掉。
 3. `checker` 依動到的領域各派一個，可以同時跑。問題退回原本的開發角色修，修完再檢查那個領域。
 4. 主導跑 `regress.cjs`、更新 `SPEC.md`，推測試站；有改規則就先部署到測試專案。給使用者網址和要試的項目。
@@ -63,6 +64,7 @@
 - 角色回報「完成」不算數，主導要自己看過 `git diff` 再往下走。
 - 測試站只有一個，一次只驗收一項改動。
 - 推送前檢查沒過就修好，不能用 `--no-verify` 跳過。
+- 正式站頁面被 `lock-production` 鎖住，只有 `release` 能改；`game.html` 誰都不能改。被擋下就照規矩走，不要換方法繞過。
 
 ## 使用者的偏好
 

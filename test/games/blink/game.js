@@ -661,9 +661,9 @@ function listen(m, s) {
     if (now.beat !== was.beat) Sfx.play('tap');
   } else if (s !== was.s) {
     if (s === 'show') Sfx.play('sparkle');
-    else if (was.s === 'mix') Sfx.play('bell', 0.7);
+    else if (was.s === 'mix') Sfx.play('ding');
     else if (was.s === 'buzz' && s === 'pick') Sfx.play('ding');
-    else if (s === 'late') Sfx.play('boom');
+    else if (s === 'late') Sfx.play('ding');
     else if (s === 'wrong' || s === 'miss') Sfx.play('fail');
     else if (s === 'end') Sfx.play(was.s === 'lift' ? 'cheer' : 'sparkle');
     else if (was.s === 'wrong') Sfx.play('ding');

@@ -14,6 +14,8 @@ export const askBtn = (act, label, sure, extra) =>
     extra ? ` data-id="${esc(extra)}"` : ''
   }>${S.asking === act + (extra || '') ? sure : label}</button>`;
 
+let loginHtml = ''; // 現在畫面上的登入表單
+
 export function render() {
   const typing =
     document.activeElement &&
@@ -30,7 +32,12 @@ export function render() {
     ]
       .map(([k, t]) => `<button class="tab" data-tab="${k}"${k === S.tab ? ' aria-current="page"' : ''}>${t}</button>`)
       .join('');
-  $app.innerHTML = (S.everOnline && !S.online ? '<p class="banner">連不上，先不能改</p>' : '') + view();
+  // 登入表單沒變就不要換掉：手機 Chrome 看到密碼欄消失會當成登入成功、跳出記住密碼，換上新的欄位又會填回舊密碼（ISSUES.md FE-15）
+  const login = S.authReady && !S.loadErr && !S.me;
+  const html = (S.everOnline && !S.online && !login ? '<p class="banner">連不上，先不能改</p>' : '') + view();
+  if (login && html === loginHtml && $app.querySelector('form')) return;
+  loginHtml = login ? html : '';
+  $app.innerHTML = html;
   document.querySelectorAll('[data-draft]').forEach((el) => {
     const v = S.drafts[el.dataset.draft];
     if (v !== undefined && el.type !== 'checkbox') el.value = v;

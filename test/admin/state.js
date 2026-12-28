@@ -4,7 +4,6 @@ export const S = {
   me: null,
   isAdmin: false,
   authReady: false,
-  showLogin: '', // busy＝登入中
   // 資料庫讀到的
   rooms: {},
   keys: {}, // 入場碼

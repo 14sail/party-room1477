@@ -17,6 +17,7 @@ module.exports = async (w) => {
   await a.type('#f-email', 'boss@party.test');
   // 真的登入要等網路：回覆比「離開輸入框就重畫」慢的時候，打錯一次也要能再試（ISSUES.md FE-15）
   await a.type('#f-pw', 'wrong');
+  await a.page.evaluate(() => (document.querySelector('#f-pw').same = true));
   let reply;
   w.authGate = new Promise((r) => (reply = r));
   await a.tap('登入');
@@ -27,6 +28,10 @@ module.exports = async (w) => {
   await a.sees('帳號或密碼不對');
   w.expectProblem(/signIn error/);
   if ((await a.page.inputValue('#f-pw')) !== 'wrong') throw new Error('打錯之後密碼被清空了');
+  await a.setOnline(false);
+  await a.setOnline(true);
+  if (!(await a.page.evaluate(() => document.querySelector('#f-pw').same)))
+    throw new Error('登入表單被換掉了，手機的密碼管理會搞混');
   await a.type('#f-pw', 'right-pw');
   await a.tap('登入');
   await a.sees('還沒有房間');

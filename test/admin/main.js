@@ -13,7 +13,7 @@ import {
 } from '../shared/firebase.js';
 
 import { auth, db, write } from './db.js';
-import { authErrText, signedIn } from './login.js';
+import { authErrText, forgetPw, setBusy, signedIn } from './login.js';
 import { $app, refresh, render } from './render.js';
 import { copyText, rand, toast } from '../shared/util.js';
 import { KEY_ABC, ROOM_ABC, startEditRoom, today } from './rooms.js';
@@ -28,6 +28,7 @@ const act = {
   },
   authMode(d) {
     S.drafts.authMode = d.d;
+    forgetPw();
   },
   async logout() {
     await signOut(auth);
@@ -134,15 +135,16 @@ const form = {
       toast('輸入密碼');
       return false;
     }
-    S.showLogin = 'busy';
+    setBusy(true);
     try {
       await signInWithEmailAndPassword(auth, email, pw);
+      forgetPw();
     } catch (e) {
       console.error('signIn error', e);
       toast(authErrText(e));
       return false;
     } finally {
-      S.showLogin = '';
+      setBusy(false);
     }
   },
   async signup() {
@@ -161,16 +163,17 @@ const form = {
       toast('兩次密碼不一樣');
       return false;
     }
-    S.showLogin = 'busy';
+    setBusy(true);
     try {
       await createUserWithEmailAndPassword(auth, email, pw);
+      forgetPw();
       S.drafts.authMode = 'in';
     } catch (e) {
       console.error('signup error', e);
       toast(authErrText(e));
       return false;
     } finally {
-      S.showLogin = '';
+      setBusy(false);
     }
   },
   async resetPw() {
@@ -179,7 +182,7 @@ const form = {
       toast('輸入電子郵件');
       return false;
     }
-    S.showLogin = 'busy';
+    setBusy(true);
     try {
       await sendPasswordResetEmail(auth, email);
       toast('寄出了，去信箱收信');
@@ -189,7 +192,7 @@ const form = {
       toast(authErrText(e));
       return false;
     } finally {
-      S.showLogin = '';
+      setBusy(false);
     }
   },
   async newRoom() {
@@ -336,12 +339,7 @@ $app.addEventListener('change', (e) => {
 
 $app.addEventListener('focusout', () =>
   setTimeout(() => {
-    if (
-      !document.activeElement ||
-      !$app.contains(document.activeElement) ||
-      !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
-    )
-      render();
+    if (render.missed) refresh();
   }, 80),
 );
 

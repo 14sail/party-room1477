@@ -172,6 +172,12 @@ class World {
       const value = (v) => ({ value: JSON.stringify(v) });
       if (op === 'whoami') return value(device.user);
       if (op === 'signIn' || op === 'signUp') {
+        // 情境可以讓登入慢一點回；等的時候不算「還沒跑完」，不然 settle 會一直等
+        if (this.authGate) {
+          this.pending--;
+          await this.authGate;
+          this.pending++;
+        }
         if (a.anonymous) device.user = { uid: device.name, isAnonymous: true };
         else {
           if (op === 'signUp') this.accounts[a.email] = { uid: 'new-' + device.name, password: a.password };

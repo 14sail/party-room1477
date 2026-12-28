@@ -24,6 +24,19 @@ export const signedIn = () => {
   return u && !u.isAnonymous ? u : null;
 };
 
+// 送出中：按鈕先停用，回來一定要打開。直接改按鈕，不重畫，才不會把正在打的字和焦點弄掉（ISSUES.md FE-15）
+export function setBusy(on) {
+  S.showLogin = on ? 'busy' : '';
+  const b = document.querySelector('#app form .btn.go');
+  if (b) b.disabled = on;
+}
+
+// 密碼用完就丟，不留在記憶體裡
+export function forgetPw() {
+  delete S.drafts.pw;
+  delete S.drafts.pw2;
+}
+
 // 登入／第一次建帳號／忘記密碼，三種用同一張表單
 export function loginView() {
   const mode = S.drafts.authMode || 'in';
@@ -33,12 +46,12 @@ export function loginView() {
     `<form data-form="${{ in: 'login', new: 'signup', reset: 'resetPw' }[mode]}"><h2>${title}</h2>` +
     `<label class="fld" style="margin-top:var(--space-md)"><span>電子郵件</span><input id="f-email" type="email" data-draft="email" autocomplete="username" inputmode="email"></label>`;
   if (mode !== 'reset')
-    h += `<label class="fld"><span>密碼</span><input id="f-pw" type="password" autocomplete="${
+    h += `<label class="fld"><span>密碼</span><input id="f-pw" type="password" data-draft="pw" autocomplete="${
       mode === 'new' ? 'new-password' : 'current-password'
     }"></label>`;
   if (mode === 'new')
     h +=
-      '<label class="fld"><span>再輸入一次</span><input id="f-pw2" type="password" autocomplete="new-password"></label><p class="soft small">密碼至少 6 個字。建好後還要開通成管理者才能用。</p>';
+      '<label class="fld"><span>再輸入一次</span><input id="f-pw2" type="password" data-draft="pw2" autocomplete="new-password"></label><p class="soft small">密碼至少 6 個字。建好後還要開通成管理者才能用。</p>';
   if (mode === 'reset') h += '<p class="soft small">會寄一封重設密碼的信到這個信箱。</p>';
   h += `<div class="acts"><button class="btn go"${busyNow ? ' disabled' : ''}>${
     { in: '登入', new: '建立帳號', reset: '寄重設信' }[mode]

@@ -19,7 +19,8 @@ export function render() {
     document.activeElement &&
     /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) &&
     $app.contains(document.activeElement);
-  if (typing && render.soft) return; // 打字中資料更新不重畫，離開輸入框再補
+  render.missed = !!typing && render.soft; // 打字中資料更新不重畫，離開輸入框再補
+  if (render.missed) return;
   const showTabs = S.isAdmin && !S.sel;
   $nav.hidden = !showTabs;
   if (showTabs)
@@ -37,6 +38,7 @@ export function render() {
 }
 
 render.soft = false;
+render.missed = false;
 
 export const refresh = () => {
   render.soft = true;

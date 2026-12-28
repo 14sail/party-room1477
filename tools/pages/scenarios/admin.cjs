@@ -15,10 +15,18 @@ module.exports = async (w) => {
   await w.snap('忘記密碼');
   await a.act('authMode', { d: 'in' });
   await a.type('#f-email', 'boss@party.test');
+  // 真的登入要等網路：回覆比「離開輸入框就重畫」慢的時候，打錯一次也要能再試（ISSUES.md FE-15）
   await a.type('#f-pw', 'wrong');
+  let reply;
+  w.authGate = new Promise((r) => (reply = r));
   await a.tap('登入');
+  await w.tick(500);
+  reply();
+  w.authGate = null;
+  await w.tick(100);
   await a.sees('帳號或密碼不對');
   w.expectProblem(/signIn error/);
+  if ((await a.page.inputValue('#f-pw')) !== 'wrong') throw new Error('打錯之後密碼被清空了');
   await a.type('#f-pw', 'right-pw');
   await a.tap('登入');
   await a.sees('還沒有房間');

@@ -1,0 +1,41 @@
+// 房間的狀態。會變、而且不只一個檔案用到的東西都放在 S；只有一個檔案用的留在那個檔案裡。
+// 從 S.room 算出來的（玩家、隊伍、分數…）不存在這裡，用 data.js 的函式現算。
+import { store } from '../shared/util.js';
+
+export const params = new URLSearchParams(location.search);
+export const ENTRY_KEY = params.get('k') || ''; // 網址上的入場碼
+export const HOST_KEY = params.get('h') || ''; // 網址上的主持人邀請碼
+
+export const S = {
+  // 連線與身分
+  code: (params.get('r') || store.get('room-last') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), // 房號
+  uid: '',
+  phase: 'boot', // boot、noroom、hostask、hostno、badinvite、badkey、nokey、in、lost、autherr
+  hostYes: false, // 主持人連結：已經按了「我是主持人」
+  online: true,
+  everOnline: false,
+  offset: 0, // 伺服器時間減手機時間
+  // 資料庫讀到的
+  room: null, // rooms/<房號> 整包
+  entryKey: '', // 現在的入場碼（主持人才讀得到）
+  lib: {}, // 實體遊戲庫
+  // 畫面
+  tab: '',
+  drafts: {}, // 輸入框打到一半的字，重畫時放回去
+  busy: false,
+  asking: '', // 正在等第二下確認的按鈕
+  askedAt: 0,
+  openRow: '', // 計分榜打開加分的那一列
+  padNeg: false, // 加分鍵盤切到扣分
+  inviteOpen: false, // 頂端「邀請」打開的玩家入口
+  avOpen: false, // 選形象
+  avSkip: false,
+  nameOpen: false,
+  libOpen: null, // 遊戲庫清單展開
+  newGame: false, // 新增遊戲的表單
+  // 投影
+  preview: false, // 主持人「在我手機看」
+  leftFocus: store.get('room-left') || '', // 玩家自己關掉的那一次投影
+  peek: false, // 換第一名時，投影暫時改放計分榜
+  hostSound: store.get('room-sound') === '1', // 沒有電視時由主持人手機出聲
+};

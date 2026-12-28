@@ -40,13 +40,13 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\
   const files = new Set(ALL);
   const at = (f, to) => path.posix.normalize(path.posix.dirname(f) + '/' + to);
   for(const f of ALL.filter(f => !f.endsWith('.css'))){
-    const s = rd(f);
+    const s = stripComments(rd(f));
     const refs = f.endsWith('.html') ? [...s.matchAll(/<(?:script[^>]* src|link rel="stylesheet" href)="(?!https?:)([^"]+)"/g)].map(m => ['', m[1]])
       : [...s.matchAll(/^(?:import\s*|(?:import|export)\s+([^;'"=]*?)\s*from\s*)['"](\.[^'"]+)['"]/gm)].map(m => [m[1] || '', m[2]]);
     for(const [names, to] of refs){
       const t = at(f, to);
       if(!files.has(t)){ bad('OPS-11', f + ' 引用的 ' + to + ' 不存在（大小寫也要一樣）'); continue; }
-      const out = rd(t);
+      const out = stripComments(rd(t));
       if(/^[\w$]/.test(names) && !/^export default /m.test(out)) bad('OPS-11', f + ' 引用 ' + to + '，但它沒有 export default');
       for(const n of ((names.match(/\{([^}]*)\}/) || [])[1] || '').split(',').map(x => x.trim().split(/\s+as\s+/)[0]).filter(Boolean))
         if(!new RegExp('^export (?:async )?(?:function|const|let|class) ' + n.replace(/\$/g, '\\$') + '(?![\\w$])', 'm').test(out) && ![...out.matchAll(/^export (?:const )?\{([^}]*)\}/gm)].some(m => m[1].split(',').map(x => x.trim()).includes(n)))
@@ -118,7 +118,7 @@ for(const f of ALL.filter(f => !/(^|\/)(game\.html|qrcode-lib\.js)$/.test(f))){
   if(vh && !/100dvh/.test(s)) note('UI-08', f + ' 有 ' + vh + ' 處用 100vh 定高度，沒有 100dvh 的版本');
   // UI-05 focus 外框不能拿掉
   const ol = (s.match(/outline:\s*none/g) || []).length;
-  if(ol > (/room\.html$/.test(f) ? 1 : 0)) note('UI-05', f + ' 有 ' + ol + ' 處 outline:none，確認有替代的焦點樣式');
+  if(ol > (/room(\.html|\/focus\.css)$/.test(f) ? 1 : 0)) note('UI-05', f + ' 有 ' + ol + ' 處 outline:none，確認有替代的焦點樣式');
   // AV-02 語音解鎖不能念空字（iOS 會略過、不算解鎖）
   if(/new SpeechSynthesisUtterance\(\s*(''|"")\s*\)/.test(code)) bad('AV-02', f + ' 用空字解鎖語音，iOS 無效');
   // AV-04 iOS 上 cancel 後馬上 speak 會被吞掉
@@ -129,30 +129,52 @@ for(const f of ALL.filter(f => !/(^|\/)(game\.html|qrcode-lib\.js)$/.test(f))){
   if(/speechSynthesis/.test(code) && /AudioContext/.test(code) && !/\.resume\(/.test(code)) bad('AV-03', f + ' 同時用語音與音效，但沒有接回音效通道的程式');
 }
 
-// ---- FE-10／FE-12 我畫我猜：抽題與判答（從頁面抽出真正的程式來跑） ----
-for(const f of ['test/room.html', 'room.html'].filter(has)){
-  const s = rd(f), cut = (a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); if(i < 0 || j < 0) throw new Error('找不到 ' + a); return s.slice(i, j); };
-  try{
-    const code = cut('    const GROUPS = [', '    const GAPS') + cut('    const norm = t =>', '    // 這一題現在輪到誰') + cut('    function dgPick(){', '    APP_ACT.dgGap');
-    const shuffle = a => { a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    let cur = [];
-    const m = new Function('shuffle', 'seq', code + '; return {BANK, GRP, dgPick, right, COUNT};')(shuffle, () => cur);
-    const all = m.BANK.flat(), dup = all.filter((w, i) => all.indexOf(w) !== i);
-    if(dup.length) bad('FE-10', f + ' 題庫有重複的名字或別名：' + [...new Set(dup)].join('、'));
-    let broke = 0;
-    for(let r = 0; r < 2000; r++){
-      const p = m.dgPick(), sim = p.filter(i => m.GRP[i] >= 0).length;
-      if(p.length !== m.COUNT || new Set(p).size !== m.COUNT || sim < 8 || sim > 12) broke++;
-      for(let k = 1; k < p.length; k++) if(m.GRP[p[k]] >= 0 && m.GRP[p[k]] === m.GRP[p[k - 1]]){ broke++; break; }
-    }
-    if(broke) bad('FE-12', f + ' 抽題 2000 局有 ' + broke + ' 局不合規定（16 個、不重複、相似 8–12 個、同組不相鄰）');
-    const id = w => m.BANK.findIndex(b => b[0] === w);
-    const T = [['籃球','球',0],['籃球','一顆籃球',1],['公車','車',0],['汽車','公車',0],['電視','電視遙控器',0],['遙控器','電視遙控器',1],['魚','鯨魚',0],['電腦','平板電腦',0],['荷包蛋','蛋糕',0],['手機','電話',1],['鼓','打鼓',1],['貓','貓咪',1]];
-    const wrong = T.filter(([q, a, want]) => { cur = [id(q)]; return m.right({}, {ty: 'w', k: 0}, a) !== !!want; });
-    if(wrong.length) bad('FE-10', f + ' 判答不符：' + wrong.map(([q, a, w]) => q + '←' + a + (w ? ' 應該算' : ' 不該算')).join('、'));
-    ok(f + ' 我畫我猜抽題與判答 ' + T.length + ' 例');
-  }catch(e){ bad('FE-10', f + ' 抽不出我畫我猜的程式來測（結構改了就要一起改這段檢查）：' + e.message); }
+// ---- FE-16 每個遊戲資料夾都要登記齊全，而且互不引用 ----
+{
+  const plain = f => stripComments(rd(f));
+  const ids = fs.readdirSync(path.join(ROOT, 'test/games'), {withFileTypes: true}).filter(e => e.isDirectory()).map(e => e.name);
+  const list = plain('test/games/list.js'), index = plain('test/games/index.js'), page = plain('test/room.html');
+  const inGames = ((list.match(/GAMES = \[([^\]]*)\]/) || [])[1] || '').split(',').map(x => x.trim());
+  for(const g of ids){
+    const name = (list.match(new RegExp("import (\\w+) from '\\./" + g + "/info\\.js'")) || [])[1];
+    if(!name || !inGames.includes(name)) bad('FE-16', 'games/list.js 的 GAMES 沒有 ' + g);
+    if(!index.includes("'./" + g + "/game.js'")) bad('FE-16', 'games/index.js 沒有 ' + g + ' 的 game.js');
+    if(has('test/games/' + g + '/style.css') && !page.includes('href="games/' + g + '/style.css"')) bad('FE-16', 'room.html 沒有載入 games/' + g + '/style.css');
+    if(!has('test/games/' + g + '/game.js')){ bad('FE-16', 'games/' + g + ' 沒有 game.js'); continue; }
+    const code = plain('test/games/' + g + '/game.js');
+    if(!new RegExp('APPS\\.' + g + ' = ').test(code)) bad('FE-16', 'games/' + g + '/game.js 沒有登記 APPS.' + g);
+    // go 打錯字，電視就不會切到遊戲畫面（FE-09）
+    for(const [, act] of ((code.match(/^  go: \[([^\]]*)\]/m) || [])[1] || '').matchAll(/'(\w+)'/g))
+      if(!new RegExp('APP_ACT\\.' + act + ' = |^  (async )?' + act + '(:|\\()', 'm').test(code)) bad('FE-16', 'games/' + g + '/game.js 的 go 寫了 ' + act + '，但沒有這個按鈕');
+    for(const f of walk('test/games/' + g).filter(f => f.endsWith('.js')))
+      for(const m of plain(f).matchAll(/(?:from\s*|import\s*\(?\s*)['"]([^'"]+)['"]/g))
+        if(!/^\.\/|^\.\.\/\.\.\/(shared\/|room\/api\.js$)/.test(m[1])) bad('FE-16', f + ' 引用了 ' + m[1] + '，遊戲只能用自己資料夾、shared/ 和 room/api.js');
+  }
+  ok('遊戲登記 ' + ids.length + ' 個');
 }
 
-console.log('\n' + (fail ? '✗ ' + fail + ' 項失敗' : '✓ 沒有失敗') + (warn ? '，' + warn + ' 項要看過' : '') + '。手動回歸見 ISSUES.md。');
-process.exit(fail ? 1 : 0);
+// ---- FE-10／FE-12 我畫我猜：抽題與判答（直接執行真正的程式） ----
+async function checkDg(f){
+  globalThis.location ??= {pathname: '/'}; globalThis.document ??= {addEventListener(){}};   // shared/util.js 載入時會用到
+  const m = await import(require('url').pathToFileURL(path.join(ROOT, f)));
+  const all = m.BANK.flat(), dup = all.filter((w, i) => all.indexOf(w) !== i);
+  if(dup.length) bad('FE-10', f + ' 題庫有重複的名字或別名：' + [...new Set(dup)].join('、'));
+  let broke = 0;
+  for(let r = 0; r < 2000; r++){
+    const p = m.dgPick(), sim = p.filter(i => m.GRP[i] >= 0).length;
+    if(p.length !== m.COUNT || new Set(p).size !== m.COUNT || sim < 8 || sim > 12) broke++;
+    for(let k = 1; k < p.length; k++) if(m.GRP[p[k]] >= 0 && m.GRP[p[k]] === m.GRP[p[k - 1]]){ broke++; break; }
+  }
+  if(broke) bad('FE-12', f + ' 抽題 2000 局有 ' + broke + ' 局不合規定（16 個、不重複、相似 8–12 個、同組不相鄰）');
+  const id = w => m.BANK.findIndex(b => b[0] === w);
+  const T = [['籃球','球',0],['籃球','一顆籃球',1],['公車','車',0],['汽車','公車',0],['電視','電視遙控器',0],['遙控器','電視遙控器',1],['魚','鯨魚',0],['電腦','平板電腦',0],['荷包蛋','蛋糕',0],['手機','電話',1],['鼓','打鼓',1],['貓','貓咪',1]];
+  const wrong = T.filter(([q, a, want]) => m.right({seq: String(id(q))}, {ty: 'w', k: 0}, a) !== !!want);
+  if(wrong.length) bad('FE-10', f + ' 判答不符：' + wrong.map(([q, a, w]) => q + '←' + a + (w ? ' 應該算' : ' 不該算')).join('、'));
+  ok(f + ' 抽題與判答 ' + T.length + ' 例');
+}
+
+(async () => {
+  for(const f of ['test/games/dg/quiz.js', 'games/dg/quiz.js'].filter(has)) await checkDg(f).catch(e => bad('FE-10', f + ' 跑不起來：' + e.message));
+  console.log('\n' + (fail ? '✗ ' + fail + ' 項失敗' : '✓ 沒有失敗') + (warn ? '，' + warn + ' 項要看過' : '') + '。手動回歸見 ISSUES.md。');
+  process.exit(fail ? 1 : 0);
+})();

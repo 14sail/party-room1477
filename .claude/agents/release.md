@@ -11,8 +11,8 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 步驟：
 1. 用 `git status`、`git log` 確認測試站的版本就是使用者驗收的版本，沒有混進別的改動。
-2. 把 `test/<檔案>` 搬到 `<檔案>`，保留正式站原本的 `firebaseConfig`。
-3. `diff test/<檔案> <檔案> | grep -c '^[<>]'` 要等於 14，逐行看過只有設定。
+2. 確認今天沒有聚會（剛發布的 10 分鐘內，手機會拿到新舊混合的檔案）。
+3. 把 `test/` 的頁面與 `shared/`、`room/`、`games/`、`admin/`、`charades/` 搬到根目錄；測試站刪掉的檔，正式站也要刪。**`config.js` 不搬**，`game.html` 不動。根目錄的 `config.js` 要連 `party-room1477`。
 4. `node tools/regress.cjs` 要沒有失敗，這次搬的檔案也不能再出現 OPS-01 的差異提醒。
 5. 只提交這次的檔案並推送。推送前檢查沒過就停下來回報，不能用 `--no-verify` 跳過，也不能強制推送。
 6. `firebase-rules.json` 有改時，先照 OPS-02 比對正式專案現有的規則，確定頂層只多不少，再部署到兩個專案。

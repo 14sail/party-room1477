@@ -1,0 +1,8 @@
+/* 推瓶子：誰在推＋拉霸 */
+.bt-who{ font-size:min(9vw,9vh); overflow-wrap:anywhere; }
+.bt-who small{ display:block; font-size:.45em; color:var(--color-ink-2); }
+.bt-reel{ display:grid; place-items:center; min-width:min(70vw,64vh); min-height:min(28vh,44vw); padding:var(--space-md); border:6px solid var(--color-accent-2); border-radius:var(--radius); background:var(--color-paper-2); font-size:min(calc(70vw / max(var(--fit,1),1.2)),20vh); line-height:1.25; }
+.bt-reel.land{ background:var(--color-accent-2); color:var(--color-accent-ink); }
+.bt-items{ display:flex; flex-wrap:wrap; justify-content:center; gap:var(--space-xs); font-family:var(--font-body); font-weight:700; font-size:min(4.4vw,3.6vh); }
+.bt-items li{ padding:.1em .6em; border:var(--bar) solid var(--color-rule); border-radius:var(--radius); }
+.bt-items li.on{ border-color:var(--color-accent-2); color:var(--color-accent-2); }

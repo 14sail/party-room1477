@@ -1,0 +1,42 @@
+/* 好幾個遊戲共用的樣式。名稱的 stp、mm 是最早用它的遊戲（按停！、手忙腳亂），別的遊戲也在用，改之前要全部看過 */
+.big-host{ margin-block:var(--space-md); padding:var(--space-md); background:var(--color-paper); border:var(--bar) solid var(--color-accent-2); border-radius:var(--radius); text-align:center; }
+.big-host .q{ font-family:var(--font-head); font-weight:900; font-size:min(14vw,3.5rem); line-height:1.15; color:var(--color-accent-2); overflow-wrap:anywhere; }
+.big-host .t{ font-family:var(--font-figure); font-weight:700; font-size:var(--text-xl); font-variant-numeric:tabular-nums; }
+/* 輪到誰 */
+.turn{ margin-top:var(--space-sm); font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); text-align:center; }
+.turn.me{ color:var(--color-accent-2); }
+/* 大數字、大按鈕、名次：按停！、我畫我猜、就你最會算 */
+.stp-tg{ margin-top:var(--space-md); text-align:center; font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); }
+.stp-tg b{ font-family:var(--font-figure); color:var(--color-accent-2); }
+.stp-n{ margin:var(--space-sm) 0; text-align:center; font-family:var(--font-figure); font-size:clamp(4rem,26vw,7rem); line-height:1; font-variant-numeric:tabular-nums; min-height:1em; }
+.stp-btn{ width:100%; min-height:min(38vh,220px); margin-top:var(--space-md); font-size:2.75rem; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.stp-res{ margin-top:var(--space-md); }
+.stp-res .item{ gap:var(--space-sm); }
+.stp-res .rk{ flex:none; width:1.75rem; text-align:center; font-weight:700; color:var(--color-muted); }
+.stp-res .first .rk{ display:grid; place-items:center; height:1.75rem; border-radius:50%; background:var(--color-accent-2); color:var(--color-accent-ink); }
+.stp-res .mine{ background:var(--color-paper-3); }
+.stp-res .who{ flex:1; min-width:0; }
+.fc-stp .stp-tg{ margin:0; font-size:min(6vw,7vh); }
+.fc-stp .stp-n{ margin:0; font-size:min(34vw,40vh); }
+.fc-stp .stp-sub{ font-size:min(4vw,5vh); font-weight:700; color:var(--color-ink-2); }
+.fc-stp .stp-box{ width:min(92vw,900px); font-size:min(3.4vw,4.2vh); }
+.fc-stp .stp-res .item{ padding:.4em .6em; }
+.fc-stp .stp-n:empty,.fc-stp .stp-sub:empty{ display:none; }
+.fc-stp .stp-res .who{ text-align:left; }
+.fc-stp .stp-res .who b{ font-size:1.15em; }
+.fc-stp .stp-res .soft.small{ font-size:.75em; }
+/* 題目、計時、結果表：手忙腳亂、就你最會算 */
+.mm{ justify-content:space-between; }
+.mm-top{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:var(--space-sm); font-size:min(5.4vw,5vh); }
+.mm-main{ flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2vh; }
+.mm-time{ font-family:var(--font-figure); font-weight:700; font-size:min(17vw,16vh); line-height:1; font-variant-numeric:tabular-nums; }
+.mm-time.hurry{ color:var(--color-crt-r); }
+.mm-q{ font-size:min(calc(86vw / max(var(--fit),2)),28vh); line-height:1.1; color:var(--color-accent-2); overflow-wrap:anywhere; animation:pop 300ms cubic-bezier(.2,1.4,.4,1) both; }
+.mm-n{ font-size:min(7vw,7vh); }
+.mm-n b{ font-family:var(--font-figure); color:var(--color-accent-2); font-size:1.3em; }
+.mm-big{ font-family:var(--font-figure); font-weight:700; font-size:min(55vw,50vh); line-height:1; color:var(--color-accent-2); animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
+.mm-say{ font-size:min(12vw,12vh); line-height:1.15; animation:pop 420ms cubic-bezier(.2,1.4,.4,1) both; }
+.mm-table{ display:grid; gap:.6vh; font-family:var(--font-body); font-weight:700; font-size:min(4vw,3.8vh); }
+.mm-table li{ display:flex; flex-wrap:wrap; justify-content:center; gap:.4em var(--space-sm); font-variant-numeric:tabular-nums; }
+.mm-table .w{ color:var(--color-accent-2); }
+.mm-host-table{ margin-top:var(--space-md); }

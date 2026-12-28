@@ -9,10 +9,10 @@
 | `charades.html` | 比手畫腳（獨立頁：畫面＋按鈕兩台配對），見 `SPEC.md` 第 5 節 |
 | `game.html` | 12/17 聚會遊戲（紀念版，不再改）。資料在 `game/`，2026/12 從 weekly-sport 原樣複製過來 |
 | `index.html` | 網址根目錄，直接轉到管理入口 |
-| `test/*.html` | 各自的測試複本，只有 `firebaseConfig` 不同 |
+| `test/` | 測試複本，跟正式站只有 `config.js` 不同 |
 | `game-sfx/`、`game-chars/` | 音效與角色圖（`game-chars/px/` 是 CC0，授權見裡面的 LICENSE.txt） |
 | `firebase-rules.json` | 資料庫規則，正式與測試兩個專案部署同一份 |
-| `test/` 的 `config.js`、`shared/`、`admin/`、`charades/`、`games/` | 拆出來的程式與樣式，哪個檔放什麼見 `SPEC.md` 第 1 節。正式站發布時才會有同樣的資料夾 |
+| `test/` 的 `config.js`、`shared/`、`room/`、`games/`、`admin/`、`charades/` | 拆出來的程式與樣式，哪個檔放什麼見 `SPEC.md` 第 1 節。正式站發布時才會有同樣的資料夾 |
 | `tools/regress.cjs` | 回歸檢查 |
 | `tools/pages.cjs` | 開頁測試：用假資料庫把頁面按過一遍，可跟舊版逐畫面比對 |
 | `.claude/agents/` | 代理團隊的角色檔 |
@@ -33,7 +33,7 @@
 2. 跑 `node tools/regress.cjs` 和 `node tools/pages.cjs`，失敗要修好才能推；再照 `ISSUES.md` 的「手動回歸」檢查這次動到的領域
 3. 改到顏色就算對比（小字 4.5:1）；改到可點元素就確認 44px
 4. 推測試站 → 使用者驗證 → 搬正式站
-5. 搬正式站時保留原本的 `firebaseConfig`，搬完 `regress.cjs` 要沒有失敗。拆過檔的頁面搬 `config.js` 以外的全部；沒拆的 `diff` 差異為 14 行。聚會當天不發布
+5. 搬正式站時搬 `config.js` 以外的全部，搬完 `regress.cjs` 要沒有失敗、沒有 OPS-01 的提醒。聚會當天不發布
 6. 改了 `firebase-rules.json` 就兩個專案都部署
 7. 修了新的問題，就在 `ISSUES.md` 加一條；同一個問題第二次出現，要升級成 `regress.cjs` 的檢查或共用函式，不要只是再修一次
 
@@ -55,9 +55,12 @@
 
 **流程**
 1. 主導用 `grilling` 跟使用者對齊需求，寫成短規格。**使用者同意才開工。**
-2. 開發照「後端 → 前端 → UI」**一個做完再派下一個**。遊戲都在 `room.html` 同一個檔，同時改會互相蓋掉。
+2. 同一個遊戲照「後端 → 前端 → 介面」**一個做完再派下一個**。
+   - 不同遊戲可以同時做：每個角色只改自己那個 `games/<遊戲>/`。
+   - `shared/`、`room/`、`firebase-rules.json` 同一時間只能有一個角色改。
+   - 登記新遊戲（`list.js`、`index.js`、`room.html`）和改 `room/api.js` 由主導做，才不會互相蓋掉。
 3. `檢查` 依動到的領域各派一個，可以同時跑。問題退回原本的開發角色修，修完再檢查那個領域。
-4. 主導跑 `regress.cjs`、更新 `SPEC.md`，推測試站；有改規則就先部署到測試專案。給使用者網址和要試的項目。
+4. 主導跑 `regress.cjs` 和 `pages.cjs`、更新 `SPEC.md`，推測試站；有改規則就先部署到測試專案。給使用者網址和要試的項目。
 5. **使用者在測試站驗收、說可以，才派 `發布`**，派工時寫明已同意和要搬的檔案。
 6. 主導把新問題記進 `ISSUES.md`。
 
@@ -66,7 +69,7 @@
 - 角色回報「完成」不算數，主導要自己看過 `git diff` 再往下走。
 - 測試站只有一個，一次只驗收一項改動。
 - 推送前檢查沒過就修好，不能用 `--no-verify` 跳過。
-- 正式站頁面被 `lock-production` 鎖住，只有 `發布` 能改；`game.html` 誰都不能改。被擋下就照規矩走，不要換方法繞過。
+- 正式站的頁面和資料夾被 `lock-production` 鎖住，只有 `發布` 能改；`game.html` 誰都不能改。被擋下就照規矩走，不要換方法繞過。
 
 ## 使用者的偏好
 

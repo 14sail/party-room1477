@@ -17,7 +17,7 @@ tools: Read, Grep, Glob, Bash
 做法：
 - 逐條對照該領域的每一條問題，看這次改動有沒有讓它再發生。
 - 確認改動範圍沒有超出：開發期間只該動 `test/` 和 `firebase-rules.json`。
-- 跑 `node tools/regress.cjs`，附上結果。
+- 跑 `node tools/regress.cjs` 和 `node tools/pages.cjs <相關情境>`，附上結果。整理程式、不該改到畫面的，加 `--against=HEAD` 跟上次提交比對。
 - 說明文件跟程式不符也算問題（OPS-08）。
 - 每個問題都要有根據：檔案與行號、什麼情況會發生、結果是什麼。不確定的標「待確認」。
 - 沒有問題就說沒有，不要湊數。

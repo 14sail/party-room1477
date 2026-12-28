@@ -1,0 +1,21 @@
+/* 四子棋 */
+.c4{ --cell:min(calc((100vw - 2 * var(--space-md) - 6 * 4px - 16px) / 7),56px); display:inline-grid; grid-template-columns:repeat(7,var(--cell)); gap:4px; padding:8px; border-radius:var(--radius); background:var(--color-paper-3); box-shadow:inset 0 0 0 2px var(--color-rule); }
+.c4 i{ display:block; width:var(--cell); aspect-ratio:1; border-radius:50%; background:var(--color-paper); }
+.c4 i.s0{ background:var(--c0,var(--color-crt-r)); }
+.c4 i.s1{ background:var(--c1,var(--color-accent-2)); }
+.c4 i.win{ box-shadow:0 0 0 4px var(--color-ink); }
+.c4 i.last{ outline:3px dashed var(--color-ink); outline-offset:-6px; }
+.c4cols{ display:grid; grid-template-columns:repeat(7,var(--cell)); gap:4px; padding:0 8px; margin-bottom:6px; --cell:min(calc((100vw - 2 * var(--space-md) - 6 * 4px - 16px) / 7),56px); }
+.c4cols .btn{ min-width:0; width:var(--cell); min-height:48px; padding:0; }
+.c4wrap:has(.c4cols .btn:not(:disabled)) .c4 i{ cursor:pointer; }
+.c4wrap{ display:flex; flex-direction:column; align-items:center; margin-top:var(--space-md); }
+.disc{ display:inline-block; width:1em; height:1em; border-radius:50%; vertical-align:-.12em; }
+.disc.s0{ background:var(--c0,var(--color-crt-r)); }
+.disc.s1{ background:var(--c1,var(--color-accent-2)); }
+/* 四子棋投影 */
+.fc-c4 .c4{ --cell:min(calc((100vw - 80px) / 7),calc((100vh - 270px) / 6)); }
+@supports (height:100dvh){ .fc-c4 .c4{ --cell:min(calc((100vw - 80px) / 7),calc((100dvh - 270px) / 6)); } }
+.fc-c4 .vs{ display:flex; align-items:center; justify-content:center; gap:var(--space-md); flex-wrap:wrap; font-size:min(5vw,5vh); }
+.fc-c4 .vs > span{ display:inline-flex; align-items:center; gap:.3em; padding:.05em .4em; border-radius:var(--radius); }
+.fc-c4 .vs > span.on{ box-shadow:0 0 0 4px var(--color-ink); }
+.fc-c4 .turn{ font-size:min(6vw,6vh); margin:0; }

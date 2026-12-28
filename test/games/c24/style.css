@@ -1,0 +1,20 @@
+/* 就你最會算 */
+.c24{ justify-content:space-between; }
+.c24-cards{ display:flex; justify-content:center; gap:min(3vw,4vh); }
+.c24-cards b{ display:grid; place-items:center; width:min(19vw,28vh); aspect-ratio:3/4; font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; font-size:min(15vw,22vh); line-height:1; color:var(--color-accent-2); background:var(--color-paper-2); border:var(--bar) solid var(--color-accent-2); border-radius:var(--radius); animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; animation-delay:calc(var(--i) * 120ms); }
+.c24-cards.back b{ color:var(--color-muted); border-color:var(--color-rule); animation:none; }
+.c24-host{ display:flex; justify-content:center; gap:var(--space-sm); font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; font-size:min(12vw,3rem); color:var(--color-accent-2); }
+.c24-sol{ display:grid; grid-template-columns:repeat(auto-fill,minmax(10em,1fr)); gap:4px var(--space-md); margin-top:var(--space-xs); font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; font-size:var(--text-lg); }
+.c24-buzz{ position:fixed; z-index:calc(var(--z-toast) + 2); top:calc(env(safe-area-inset-top) + 8px); right:max(8px,env(safe-area-inset-right)); min-height:64px; padding-inline:var(--space-lg); font-size:var(--text-xl); box-shadow:0 4px 16px oklch(0% 0 0 / .5); touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+.c24-order{ display:grid; gap:4px; margin-top:var(--space-md); }
+.c24-order li{ display:flex; align-items:center; gap:var(--space-sm); min-height:48px; padding:4px var(--space-sm); border-radius:var(--radius); background:var(--color-paper-2); }
+.c24-order li.mine{ background:var(--color-paper-3); }
+.c24-order .rk{ flex:none; display:grid; place-items:center; width:1.75em; height:1.75em; border-radius:50%; background:var(--color-paper-3); font-weight:700; }
+.c24-order li:first-child .rk{ background:var(--color-accent-2); color:var(--color-accent-ink); }
+.c24-order .av{ flex:none; display:inline-grid; place-items:center; width:32px; height:32px; border-radius:4px; background:var(--color-paper); color:var(--color-ink-2); }
+.c24-order.tv .px{ --px:1.6em; }
+.c24-order.tv .av{ width:1.6em; height:1.6em; font-size:.8em; }
+.c24-order.tv{ grid-template-columns:repeat(auto-fit,minmax(min(26vw,40vh),1fr)); width:100%; margin-top:0; font-size:min(4.4vw,5vh); }
+.c24-order.tv li{ animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
+.c24-all{ display:grid; grid-template-columns:repeat(var(--cols),minmax(0,auto)); justify-content:center; align-content:center; gap:.3em 2em; flex:1; min-height:0; width:100%; overflow:hidden; font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--color-accent-2); }
+.c24-all li{ animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }

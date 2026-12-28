@@ -1,0 +1,28 @@
+/* 我畫我猜 */
+.dg-dots{ display:grid; grid-template-columns:repeat(8,1fr); gap:6px; width:min(100%,420px); margin:var(--space-md) auto 0; }
+.dg-dots i{ aspect-ratio:1; border:var(--bar) solid var(--color-rule); border-radius:2px; }
+.dg-dots i.on{ background:var(--color-paper-3); border-color:var(--color-muted); }
+.dg-dots i.now{ background:var(--color-accent-2); border-color:var(--color-accent-2); animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
+.dg-q{ margin-top:var(--space-sm); text-align:center; font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); color:var(--color-accent-2); }
+.dg-form{ margin-top:var(--space-md); }
+.dg-form input{ font-size:var(--text-xl); }
+.dg-res{ margin-top:var(--space-md); }
+.dg-res .item.ok .tag{ background:var(--color-crt-g); color:var(--color-accent-ink); border-color:var(--color-crt-g); }
+.dg-ans{ margin-top:var(--space-sm); text-align:center; font-weight:700; font-size:var(--text-lg); }
+.dg-ans b{ color:var(--color-accent-2); }
+.dg-all{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px var(--space-sm); margin-top:var(--space-sm); }
+.dg-all li{ display:flex; gap:.5em; align-items:center; }
+.dg-all b{ flex:none; display:grid; place-items:center; min-width:1.8em; font-family:var(--font-figure); color:var(--color-accent-2); }
+.fc-dg .dg-top{ font-size:min(6vw,7vh); color:var(--color-accent-2); }
+.fc-dg .dg-mid{ font-size:min(calc(88vw / max(var(--fit),2)),16vh); line-height:1.15; overflow-wrap:anywhere; animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
+.fc-dg .dg-mid.num{ font-family:var(--font-figure); font-size:min(34vw,40vh); line-height:1; }
+.fc-dg .dg-mid:empty,.fc-dg .stp-sub:empty{ display:none; }
+.fc-dg .stp-sub{ font-size:min(5vw,6vh); font-weight:900; color:var(--color-ink-2); }
+.fc-dg .dg-box{ width:min(92vw,1000px); font-size:min(3.4vw,4.2vh); }
+.fc-dg .dg-dots{ width:min(70vw,90vh); gap:1vh; margin:0 auto; }
+.fc-dg .dg-res .item{ padding:.4em .6em; }
+.fc-dg .dg-res .who{ text-align:left; }
+.fc-dg .dg-res .soft.small{ font-size:.8em; }
+.fc-dg .dg-ans{ font-size:1.4em; }
+.fc-dg .dg-all{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.4vh 2vw; text-align:left; font-size:1.5em; }
+.fc-dg .dg-res .tag{ font-size:.85em; padding:.15em .7em; }

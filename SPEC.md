@@ -14,10 +14,8 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 ```
 
 - 一律先改 `test/` 底下的複本，推上去在測試網址驗證，再搬到正式站。
-- 程式放在頁面同名的資料夾與 `shared/`、`games/`，搬的時候頁面和資料夾一起搬，**只有 `config.js` 不搬**（正式站根目錄有自己的一份）。
-- 還沒拆檔的 `room.html`、`game.html` 設定寫在頁面裡，搬移時**只有 `firebaseConfig` 那 7 行不能覆蓋**：正式站連 `party-room1477`，測試站連 `party-room1477-test`。搬完確認：
-  - 正式檔裡 `grep -c 'party-room1477-test'` 等於 `0`。
-  - `diff test/<檔案> <檔案> | grep -c '^[<>]'` 等於 `14`（設定 7 行 × 兩邊），而且逐行看過只有那幾行。
+- 搬的時候頁面、`shared/`、`room/`、`games/`、`admin/`、`charades/` 一起搬，**只有 `config.js` 不搬**：正式站根目錄有自己的一份，連 `party-room1477`；測試站連 `party-room1477-test`。搬完 `regress.cjs` 不能再有 OPS-01 的提醒。
+- `game.html` 是紀念版，不搬也不改。
 - **聚會當天不發布。** 頁面分成很多檔，手機可能存著舊的一部分（快取約 10 分鐘），剛發布時新舊會混在一起。
 - 推之前跑 `node tools/regress.cjs`，失敗要修好才能推。`git push` 時也會自動再跑一次（`.githooks/pre-push`），沒過就擋下。
 - 資料庫規則只有一份 `firebase-rules.json`，兩個專案部署同一份：`firebase deploy --only database --project <專案>`。Git Bash 裡要先 `export MSYS_NO_PATHCONV=1`。
@@ -32,10 +30,33 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 | `*.html` | 只有骨架，載入樣式與 `main.js` |
 | `config.js` | 連哪個 Firebase 專案。正式站與測試站唯一不同的檔 |
 | `shared/` | 三個頁面共用：顏色與按鈕（`base.css`）、房間與管理入口的版面（`ui.css`）、小工具、圖示、音效、QR、Firebase、比手畫腳題庫 |
-| `admin/`、`charades/` | 各頁自己的程式，`main.js` 是進入點，`state.js` 是狀態（都放在 `S`） |
-| `games/<遊戲>/info.js` | 遊戲的名稱、玩法說明、對陣方式。`games/list.js` 是清單 |
+| `room/`、`admin/`、`charades/` | 各頁自己的程式，`main.js` 是進入點，`state.js` 是狀態（都放在 `S`） |
+| `games/<遊戲>/` | 一個遊戲一個資料夾：`info.js` 名稱與玩法說明、`game.js` 程式、`style.css` 樣式。好幾個遊戲共用的樣式在 `games/common.css` |
 
 新增共用功能先看 `shared/` 有沒有，不要在各頁再寫一份。
+
+`room/` 要找的東西在哪：
+
+| 檔案 | 內容 |
+|---|---|
+| `data.js` | 從房間資料算出來的：玩家、隊伍、分數、身分、伺服器時間 |
+| `db.js` | 寫入。一律用 `write()` 或 `tx()` |
+| `enter.js` | 進房、監聽資料、資料來了要做的事 |
+| `render.js` | 分頁、整頁重畫、打字中先不重畫 |
+| `board.js`、`me.js`、`host.js`、`setup.js`、`gift.js` | 計分榜、玩家、主持人的遊戲分頁、設定、禮物的畫面 |
+| `focus.js`、`draw.js`、`pop.js`、`tv.js` | 投影、隨機分隊動畫、加分跳出來、電視的開始與離開 |
+| `actions.js`、`events.js` | 按鈕與表單要做的事、點擊怎麼分派 |
+| `catalog.js` | 遊戲登記處，每個欄位的意思寫在檔案裡 |
+| `look.js`、`sound.js` | 隊伍形狀與形象、哪台裝置可以出聲 |
+| `api.js` | 遊戲可以用的東西 |
+
+### 新增一個遊戲
+
+1. 開 `games/<代號>/`，寫 `info.js`（照別的遊戲抄格式）、`game.js`，需要時加 `style.css`。
+2. 登記三處：`games/list.js`（清單）、`games/index.js`（程式）、`room.html`（樣式）。漏了 `regress.cjs` 會報 FE-16。
+3. `game.js` 只能引用自己資料夾、`shared/`、`room/api.js`。需要別的東西，請主導加進 `api.js`。
+4. 進度存在 `rooms/<房號>/play/<代號>/`，規則要先加（`後端`）。
+5. 在 `tools/pages/scenarios/` 加一個 `game-<代號>.cjs`，從開始玩到結束。
 
 ### 開頁測試
 
@@ -56,7 +77,7 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 | 輸入框字級 | **≥ 16px**，包括時間、數字這類小欄位。iPhone Safari 在小於 16px 的欄位打字會自動放大整頁 |
 | 輸入框 | `min-height: 44px`。**核取方塊要排除**（`input[type=checkbox]{min-height:0}`），否則會被撐成大方塊；觸控範圍改由包住它的整列提供（`.chk-row` / `.split-row`，整列 `min-height:44px`） |
 | 按下回饋 | 每個可點元素都要有 `:active` 變色。**一律用顏色，不要用會改變版面的 transform** |
-| iOS 的坑 | iOS Safari 只有在 document 有 touch 監聽時才會套用 `:active`。`shared/util.js` 已經加了（`room.html` 還是自己寫一行），否則所有按下效果在 iPhone 上都不會出現 |
+| iOS 的坑 | iOS Safari 只有在 document 有 touch 監聽時才會套用 `:active`。`shared/util.js` 已經加了，否則所有按下效果在 iPhone 上都不會出現 |
 | 點擊延遲 | `button, a, label, summary { touch-action: manipulation }` |
 | 焦點 | `button:focus-visible` 等要有外框。用 `:focus-visible` 不是 `:focus`，滑鼠點按才不會跳框 |
 | 減少動態 | 每個檔案都要有 `@media (prefers-reduced-motion: reduce)` 區塊 |
@@ -152,11 +173,11 @@ rooms/<房號 6 碼>/
 - 主持人在遊戲分頁「電視配色」挑：原本、純黑、亮白、暖黃、冰青、霓虹（後五種都是純黑底，給黑帳篷投影）。
   放在遊戲分頁最下面。只套在電視整頁與主持人「在我手機看」的預覽；玩家手機一律不變。
 - 加分貼紙照舊；第一名（有分隊看隊伍，沒分隊看個人，同分不算）換人時，投影畫面先讓貼紙跳完，再切到計分榜 4.5 秒後回原畫面（分隊動畫不打斷）。
-- 有接電視時，按遊戲的開始鍵（開始念題、出第幾題、秤重揭曉、拉霸、按停等 `GO_ACTS`）電視一律切到遊戲畫面；沒接電視只把「說明」換成遊戲。
+- 有接電視時，按遊戲的開始鍵（開始念題、出第幾題、秤重揭曉、拉霸、按停等，各遊戲 `game.js` 的 `go`）電視一律切到遊戲畫面；沒接電視只把「說明」換成遊戲。
   我畫我猜進行中電視不在遊戲畫面，主持人手機出紅框提醒＋「放遊戲畫面」。
 - 主持人按「結束」或「開始」換到另一個遊戲時，清掉那個遊戲的 `play/<遊戲>`（上一局的題目、搶答、棋盤、結果），下次開是全新的；
-  主持人自己設的東西留著（瓶步青雲 `items`、手忙腳亂 `extra`，見 `KEEP_PLAY`）。按正在進行的同一個遊戲不清。分數不動。
-- 每個遊戲說明頁的線條小圖（`ART`）：手機遊戲看 `app`，實體遊戲名稱有 OOXX／井字／圈圈叉叉用接力井字圖，其他共用一張。直立畫面圖在上、名在下。
+  主持人自己設的東西留著（瓶步青雲 `items`、手忙腳亂 `extra`，各遊戲 `game.js` 的 `keep`）。按正在進行的同一個遊戲不清。分數不動。
+- 每個遊戲說明頁的線條小圖：內建遊戲放在各自 `game.js` 的 `art`；實體遊戲名稱有 OOXX／井字／圈圈叉叉用接力井字圖，其他共用一張。直立畫面圖在上、名在下。
 
 ### 遊戲
 
@@ -176,7 +197,7 @@ rooms/<房號 6 碼>/
   - 按停！：系統在主持人設定的秒數範圍內出目標（預設 3–60 秒，上限 99，範圍記在主持人手機），倒數 3 秒後數字從 0 往上跳（主持人選一直看得到／3 秒後消失／看不到），
     玩家按「停！」以按下那一刻（pointerdown，用伺服器時間）算秒數，寫進 `play/stop/hit/<uid>` = `{p, ms}`。
     規則：只能寫自己 uid 那筆、一人一次、名字要是自己佔的、開始後到揭曉前才寫得進。
-- 後兩種是寫在 `room.html` 的程式模組（`app` 指到哪個模組），遊戲庫裡只存名稱與預設參數（`opts`）。
+- 後兩種是寫在 `games/` 的程式模組（`app` 指到哪個模組），遊戲庫裡只存名稱與預設參數（`opts`）。
   畫面上的小字標「實體／附畫面／手機」，選遊戲時分成三組。
 - 每個遊戲宣告支援的對陣方式（`modes`）：
 

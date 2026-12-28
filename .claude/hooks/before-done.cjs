@@ -3,7 +3,8 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '../..');
 const git = (...a) => cp.spawnSync('git', a, {cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26}).stdout || '';
-const CODE = ['test', 'firebase-rules.json', ':(glob)*.html'];
+const CODE = ['test', 'firebase-rules.json', ':(glob)*.html', 'config.js', 'shared', 'room', 'games', 'admin', 'charades'];
+const PAGE = /\.html$|firebase-rules\.json$|(config|(shared|room|games|admin|charades)[\\/].*)\.(js|css)$/;
 
 // 從對話紀錄看：這次有沒有改程式、最後一次改動之後有沒有檢查過
 function history(file){
@@ -14,8 +15,8 @@ function history(file){
     for(const b of e.message.content){
       if(b.type !== 'tool_use') continue;
       const i = b.input || {};
-      if(/^(Edit|Write)$/.test(b.name) ? /\.html$|firebase-rules\.json$/.test(i.file_path || '')
-        : /^(Bash|PowerShell)$/.test(b.name) ? /\.html|firebase-rules/.test(i.command || '') && /sed -i|>|\bcp\b|\bmv\b|write|Set-Content|Copy-Item/i.test(i.command)
+      if(/^(Edit|Write)$/.test(b.name) ? PAGE.test(i.file_path || '')
+        : /^(Bash|PowerShell)$/.test(b.name) ? /\.html|firebase-rules|test[\\/]/.test(i.command || '') && /sed -i|>|\bcp\b|\bmv\b|write|Set-Content|Copy-Item/i.test(i.command)
         : b.name === 'Agent' && /^(後端|前端|介面)$/.test(i.subagent_type || '')){ edited = true; checked = false; }
       if((b.name === 'Agent' && i.subagent_type === '檢查') || (b.name === 'Skill' && /ponytail-review|code-review/.test(i.skill || ''))) checked = true;
     }

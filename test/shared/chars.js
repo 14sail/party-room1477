@@ -14,7 +14,7 @@ export const CHARS = [
   ['yuanzhang', '園長', 'yuanzhang'],
   ['ziling', '紫綾', 'ziling'],
   ['nuxu', '女婿', 'nuxu'],
-  ['di', '弟', 'di-hi'],
+  ['di', '梁弟', 'di-hi'],
 ];
 
 // info.chars（逗號分隔的代號）轉成這間房勾選的角色；沒有這欄就是一個都沒勾
@@ -25,7 +25,7 @@ export const charsOn = (s) =>
       .filter(Boolean),
   );
 
-// 弟的圖是橫的，其他都是 240 見方
+// 梁弟的圖是橫的，其他都是 240 見方
 export const charImg = (file, cls) =>
   `<img class="${cls}" src="${ASSETS}game-chars/${file}.webp" ${
     file === 'di-hi' ? 'width="783" height="520"' : 'width="240" height="240"'

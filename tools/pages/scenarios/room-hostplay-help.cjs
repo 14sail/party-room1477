@@ -156,6 +156,43 @@ module.exports = async (w) => {
     await w.tick(3000);
     await says('結果', '現在按 +50 或 +100');
 
+    await again('boom', opt);
+    await says('沒選人', '先選誰對誰');
+    await g.host.choose('[data-draft=bma]', plays ? 'p3' : 'p1');
+    await g.host.choose('[data-draft=bmb]', 'p4');
+    await g.host.page.evaluate(() => document.activeElement.blur());
+    await w.tick(200);
+    await says('選好了', '現在按「擺船」');
+    await go();
+    await says('擺船', me('船擺好就按「好了」', '幫他擺，再按「好了」'));
+    if (plays) await g.host.act('bmOk');
+    await says('對手沒手機', me('按「幫他擺好」', '幫他擺，再按「好了」'));
+    if (plays) await g.host.act('bmHelp');
+    else {
+      await g.host.act('bmOk');
+      await says('等小安', '等小安擺好');
+      await g.ann.act('bmOk');
+    }
+    await says('都好了', '現在按「開始」');
+    await go();
+    await says('開戰', '準備開砲');
+    await w.tick(3200);
+    const free = (s) => Array.from({ length: 64 }, (_, i) => i).find((i) => g.play().fleet[s].m[i] === undefined);
+    await says('輪到先打的', me('點一格，再按「發射」', '等小安開砲'));
+    const first = me(g.host, g.ann);
+    await first.act('bmAim', { d: free(1) });
+    if (plays) await says('瞄準了', '按「發射」');
+    await first.act('bmFire');
+    await says('砲彈在飛', '看打中了沒');
+    await w.tick(3200);
+    await says('幫沒手機的打', '點一格，再按「發射」');
+    await g.host.act('bmAim', { d: free(0) });
+    await g.host.act('bmFire');
+    await w.tick(3200);
+    if (plays) await more(g.host, 'game');
+    await g.host.sure('bmEnd');
+    await says('平手', '平手，要加分按 +50');
+
     await again('bottle', opt);
     await says('還沒選人', '現在按「選第一個人」');
     await go();

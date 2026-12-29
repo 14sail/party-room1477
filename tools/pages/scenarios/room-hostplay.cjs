@@ -1,4 +1,4 @@
-// 主持人＋玩家：八個遊戲都從開始玩到加完分，全程不換分頁、看不到「等主持人」、看不到答案（ISSUES.md FE-25）
+// 主持人＋玩家：九個遊戲都從開始玩到加完分，全程不換分頁、看不到「等主持人」、看不到答案（ISSUES.md FE-25）
 const { startGame, more } = require('../room-setup.cjs');
 
 const must = (ok, what) => {
@@ -144,6 +144,30 @@ module.exports = async (w) => {
   await next(g.host);
   await w.tick(3000);
   await pay('p3');
+
+  await open('boom');
+  await g.host.choose('[data-draft=bma]', 'p3');
+  await g.host.choose('[data-draft=bmb]', 'p2');
+  await next(g.host);
+  await look();
+  await g.host.act('bmOk');
+  await g.bob.act('bmOk');
+  await next(g.host);
+  await w.tick(3200);
+  await look();
+  const ships = Object.keys(g.play().fleet[1].m);
+  for (const c of ships) {
+    await g.host.act('bmAim', { d: c });
+    await g.host.act('bmFire');
+    await look();
+    await w.tick(3000, true);
+    await w.tick(200);
+  }
+  await g.host.sees('凱西 贏了！');
+  await pay('p3');
+  await g.host.choose('[data-draft=bmb]', 'p1'); // 下一局換人，同一頁就能選
+  await next(g.host);
+  must(g.play().sides[1].id === 'p1' && !g.play().shot, '下一局沒有換人');
 
   await open('bottle');
   await g.host.act('btWho', { id: 'p3' }); // 同一頁就能點人

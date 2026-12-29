@@ -16,6 +16,7 @@ export const Sfx = createSound({
     'tap',
     'roll',
     'boom',
+    'beng',
     'bell',
     'cheer',
     'fanfare',

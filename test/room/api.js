@@ -42,4 +42,4 @@ export { sure } from './actions.js'; // 要按兩下確認的按鈕
 export { refresh, askBtn } from './render.js';
 export { tvOffBanner } from './host.js';
 export { Sfx, soundOn } from './sound.js';
-export { shape, face, calm } from './look.js';
+export { shape, face, calm, avOf } from './look.js'; // avOf：這個玩家選的角色圖，沒選是空字串

@@ -193,6 +193,8 @@ body.has-bar #app{ padding-block:var(--space-sm) calc(var(--bar-h) + 40px); }
 body.has-bar .game-title .art{ height:36px; }
 body:has(.next.big) .toast{ bottom:calc(168px + env(safe-area-inset-bottom)); }
 body.has-bar .toast{ bottom:calc(var(--bar-h) + 32px); }
+/* 面板開著：提示放到最上面，不蓋住面板裡的字 */
+body:has(.sheet) #toast{ top:calc(var(--space-xs) + env(safe-area-inset-top)); bottom:auto; }
 @media (max-height:480px){
   /* 只藏標題：自己的名字和聲音放到分頁那一排的右邊，不多佔高度 */
   body.has-bar :is(.game-title,.mast h1,.mast .bars,.mast .invite){ display:none; }

@@ -7,8 +7,9 @@ import c4 from './c4/info.js';
 import stop from './stop/info.js';
 import dg from './dg/info.js';
 import blink from './blink/info.js';
+import boom from './boom/info.js';
 
-export const GAMES = [rice, bottle, mime, c24, c4, stop, dg, blink];
+export const GAMES = [rice, bottle, mime, c24, c4, stop, dg, blink, boom];
 
 // 對陣方式
 export const MODES = { solo: '個人各自玩', duel: '人對人', team: '隊對隊', all: '全隊一起' };

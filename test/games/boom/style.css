@@ -1,0 +1,242 @@
+/* 轟隆隆。海是一片格子（--n 一排幾格、--w 整片多寬、--c 一格多寬），船和特效用 --x --y（第幾格）疊在上面。圖在 art.js。
+   動畫只動 transform、opacity。演一次的從 var(--t) 起算、一直重複的從 var(--g) 起算，重畫時才會接著演。
+   一次性的圖平常是 opacity:0，只有動畫裡看得到；不要動畫的人看格子上的記號和字，資訊一樣 */
+.bm,.fc-bm{ --bm-line:color-mix(in oklab,var(--color-crt-b) 60%,var(--color-paper)); }
+.bm{ display:flex; flex-direction:column; align-items:center; gap:var(--space-xs); margin-top:var(--space-xs); }
+.bm ~ ol{ display:none; }   /* 正在玩就收起玩法說明 */
+/* 標題固定一行高、倒數固定在右邊：名字再長、有沒有倒數，海都不會跳 */
+.bm-head{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 var(--space-xs); width:100%; min-height:44px; }
+.bm-head .bm-say{ display:flex; align-items:center; justify-content:center; gap:0 .25em; justify-self:center; max-width:100%; white-space:nowrap; }
+.bm-head .bm-sub{ grid-column:1 / -1; }
+.bm-w-name,.bm-w-team{ flex:0 1 auto; min-width:2.2em; overflow:hidden; text-overflow:ellipsis; }
+.bm-w-team{ flex-shrink:3; min-width:4em; font-size:.75em; color:var(--color-ink-2); }
+.bm-say{ font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); line-height:1.3; text-align:center; overflow-wrap:anywhere; }
+.bm-say:is(.hit,.sunk,.over){ color:var(--color-accent-2); }
+.bm-say.sunk{ position:relative; z-index:6; font-size:2.5rem; line-height:1.1; text-shadow:.06em .06em 0 var(--color-shade); animation:bm-slam 2100ms linear var(--t,0s); }
+@keyframes bm-slam{ 0%{ opacity:0; transform:translateY(var(--drop,95px)) scale(7) rotate(-14deg); } 9%{ opacity:1; transform:translateY(var(--drop,95px)) scale(var(--big,2)) rotate(4deg); } 13%{ transform:translateY(var(--drop,95px)) scale(calc(var(--big,2) * 1.12)) rotate(-3deg); } 17%,82%{ transform:translateY(var(--drop,95px)) scale(var(--big,2)) rotate(-3deg); } 92%,100%{ transform:none; } }
+/* 輪到你：整塊亮起來 */
+.bm-say.me{ display:flex; align-items:center; gap:.4em; padding:2px .7em; background:var(--color-accent-2); color:var(--color-accent-ink); border-radius:var(--radius); animation:bm-call 1.1s ease-in-out var(--g,0s) infinite; }
+.bm-say.me .bm-pic,.bm-name .bm-pic{ height:1.1em; }
+.bm-say.me .bm-pic,.bm-name > .bm-pic{ animation:bm-kick 1.1s ease-in-out var(--g,0s) infinite; }
+@keyframes bm-call{ 50%{ transform:scale(1.05); } }
+@keyframes bm-kick{ 0%,60%,100%{ transform:none; } 70%{ transform:translateX(-18%) rotate(-10deg); } }
+.bm-say.late{ color:var(--color-error); }
+/* 被打的那一邊：紅底黑字，跟「打中了！」的黃字分得開，壓在爆炸上也看得清楚 */
+.bm-say.hurt{ --big:1.4; padding:2px .4em; background:var(--color-error); border-radius:var(--radius); color:var(--color-accent-ink); text-shadow:none; }
+.bm-left{ min-width:1.6em; font-family:var(--font-figure); font-size:2rem; line-height:1; text-align:center; color:var(--color-accent-2); font-variant-numeric:tabular-nums; }
+.bm-left.hurry{ color:var(--color-error); animation:bm-thump 1s ease-out var(--t,0s) infinite; }
+@keyframes bm-thump{ from{ transform:scale(1.7); } 35%{ transform:none; } }
+.bm-tip,.bm-sub{ text-align:center; }
+.bm-pause{ display:flex; align-items:center; gap:var(--space-xs); margin:0; padding-block:4px; }
+.bm-pause .bm-pic{ height:1.2em; animation:bm-call 1.6s ease-in-out infinite; }
+.bm-cap{ display:flex; justify-content:space-between; gap:var(--space-sm); width:var(--w); font-size:var(--text-sm); }
+.bm-cap[class*=tc]{ align-items:center; }
+.bm-cap[class*=tc]::before{ content:''; flex:none; width:12px; height:12px; margin-right:-6px; background:var(--tc); }
+.bm-cap[class*=tc] b{ margin-right:auto; }
+.bm-cap b{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bm-cap span{ flex:none; color:var(--color-ink-2); }
+/* 大張的海：寬度用滿，但高度要跟發射鈕一起露在畫面裡 */
+.bm{ --vh:1vh; --rest:355px; --w:clamp(200px,calc(100 * var(--vh) - var(--rest)),min(calc(100vw - 32px),480px)); }
+@supports (height:100svh){ .bm{ --vh:1svh; } }
+body.has-bar .bm{ --rest:406px; gap:4px; }
+body.has-bar .bm-head{ min-height:36px; }
+body.has-bar .bm-say:is(.me,.hurt){ padding-block:0; }
+body.has-bar .bm:has(> .bm-fire ~ .bm-tip){ --rest:416px; }
+.gm .bm{ --rest:372px; }
+.gm .bm-over{ --rest:400px; }   /* 「再一局」貼在底部，海面要整片露在它上面 */
+.game-title:has(~ .bm){ display:none; }
+/* 只主持：遊戲名收起來，問號跟按鈕排同一排，高度留給海 */
+.gm:has(.bm) .gm-name{ float:right; }
+.gm:has(.bm) .gm-name h2{ display:none; }
+.gm:has(.bm) .gm-tools{ margin-right:44px; gap:0; }
+.gm:has(.bm) .gm-tools .btn{ gap:4px; }
+/* 只主持的人：還不能按的「下一步」不要貼在底部擋住海 */
+.gm:has(.bm) .next.big:has(.go:disabled){ position:static; }
+.bm-sea{ --c:calc(var(--w) / var(--n)); --bm-sea:color-mix(in oklab,var(--color-crt-b) 14%,var(--color-paper)); position:relative; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); grid-template-rows:repeat(var(--n),minmax(0,1fr)); width:var(--w); aspect-ratio:1; background:var(--bm-sea); outline:2px solid var(--bm-line); isolation:isolate; -webkit-user-select:none; user-select:none; }
+.bm-sea.s1{ --bm-sea:color-mix(in oklab,var(--color-crt-c) 35%,var(--color-paper)); --bm-line:color-mix(in oklab,var(--color-crt-c) 52%,var(--color-paper)); }   /* 兩邊的海一深一淺，才不會看錯 */
+/* 隊伍玩：海是隊伍的顏色。太亮火就看不清楚，所以淺的隊色放少一點 */
+.bm-sea[class*=tc]{ --p:34%; --bm-sea:color-mix(in oklab,var(--tc) var(--p),var(--color-paper)); --bm-line:color-mix(in oklab,var(--tc) calc(var(--p) + 18%),var(--color-paper)); }
+.bm-sea.tc2{ --p:30%; }
+.bm-sea.tc3{ --p:26%; }
+.bm-aim .bm-sea.on:has(~ .bm-fire){ outline:4px solid var(--color-accent-2); }
+.bm-pic{ width:auto; height:100%; overflow:visible; }
+.bm-waves{ position:absolute; z-index:-1; inset:0; overflow:hidden; }
+/* 海浪一步一步移，跟像素風一致，也幾乎不用重畫。移一輪剛好是 20 個像素（圖寬 180） */
+.bm-waves .bm-pic{ width:125%; height:auto; fill:var(--bm-line); opacity:.75; animation:bm-tide 5s steps(10) var(--g,0s) infinite; }
+@keyframes bm-tide{ to{ transform:translateX(-11.1111%); } }
+.bm-c{ position:relative; display:grid; place-items:center; min-width:0; min-height:0; padding:0; background:none; border:solid var(--bm-line); border-width:0 1px 1px 0; border-radius:0; color:inherit; font-style:normal; }
+button.bm-c{ cursor:pointer; }
+button.bm-c:active{ background:var(--color-paper-3); }
+.bm-mark{ position:absolute; z-index:2; left:17%; top:17%; width:66%; height:66%; }
+.bm-c.miss .bm-mark{ left:9%; width:82%; }
+.bm-load{ position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
+.bm-c.miss{ background:color-mix(in oklab,var(--color-shade) 34%,transparent); }
+.bm-c.new{ box-shadow:inset 0 0 0 2px var(--color-ink); }
+.bm-c.new .bm-mark{ animation:bm-pop 260ms ease-out calc(var(--t,0s) + 120ms) backwards; }
+@keyframes bm-pop{ from{ transform:scale(0); } 60%{ transform:scale(1.35); } }
+.bm-c.aim{ background:color-mix(in oklab,var(--color-accent-2) 28%,transparent); }
+.bm-c.aim .bm-mark{ z-index:3; left:-14%; top:-14%; width:128%; height:128%; animation:bm-lock 700ms steps(2) var(--g,0s) infinite; }
+@keyframes bm-lock{ 50%{ transform:scale(.86); } }
+/* 著火的格子一直冒煙：直直往上，每一格都一樣，看不出船的方向 */
+.bm-smoke{ position:absolute; z-index:2; left:28%; top:-12%; width:44%; height:auto; opacity:0; animation:bm-smoke 2.4s steps(8) var(--g,0s) infinite; }
+@keyframes bm-smoke{ 0%{ opacity:0; transform:scale(.5); } 20%{ opacity:.7; } 100%{ opacity:0; transform:translateY(-110%) scale(1.3); } }
+/* 隊友的記號：青色牌子寫名字第一個字，自己的是黃綠色 */
+.bm-note{ position:absolute; z-index:2; inset:9%; display:grid; place-items:center; border-radius:2px; background:var(--color-crt-c); color:var(--color-shade); font-size:min(var(--text-md),calc(var(--c) * .6)); line-height:1; }
+.bm-note.me{ background:var(--color-accent-2); }
+.bm-ship{ position:absolute; z-index:1; left:calc(var(--x) * var(--c)); top:calc(var(--y) * var(--c)); width:calc(var(--l) * var(--c)); height:var(--c); padding:0; background:none; border:0; border-radius:var(--radius); color:inherit; pointer-events:none; }
+.bm-ship.v{ width:var(--c); height:calc(var(--l) * var(--c)); }
+/* 船身橫著畫，直的整張轉 90 度；船員永遠站著，一人站在兩格中間 */
+.bm-hull{ position:absolute; left:50%; top:50%; width:calc(var(--l) * var(--c)); height:calc(var(--c) * .834); margin:calc(var(--c) * -.417) 0 0 calc(var(--c) * var(--l) * -.5); }
+.bm-hull .bm-pic{ width:100%; }
+.bm-ship.v .bm-hull{ transform:rotate(90deg); }
+.bm-crew{ position:absolute; z-index:1; left:calc((var(--i) + 1) * var(--c)); top:50%; height:calc(var(--c) * .62); translate:-50% -62%; }
+.bm-ship.v .bm-crew{ left:50%; top:calc((var(--i) + 1) * var(--c)); }
+.bm-ship.own .bm-crew .bm-pic{ animation:bm-hop 1.6s steps(2) calc(var(--g,0s) - var(--i) * 500ms) infinite; }
+@keyframes bm-hop{ 50%{ transform:translateY(-9%); } }
+/* 沉了：翻過來、暗下去，還認得出是哪一艘；格子上的火換成骷髏 */
+.bm-ship.sunk .bm-pic{ opacity:.5; transform:scaleY(-1); }
+.bm-ship.sunk.new .bm-pic{ animation:bm-flip 500ms steps(6) calc(var(--t,0s) + 200ms) backwards; }
+@keyframes bm-flip{ from{ opacity:1; transform:none; } }
+/* 擺船。拿起來：浮高、船下面亮一塊；擺不下：整塊變紅，船員抱不住 */
+.bm-put .bm-ship{ pointer-events:auto; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.bm-put .bm-ship:active{ background:color-mix(in oklab,var(--color-ink) 30%,transparent); }
+.bm-put .bm-ship.drag{ z-index:3; background:color-mix(in oklab,var(--color-accent-2) 45%,transparent); outline:3px solid var(--color-accent-2); }
+.bm-put .bm-ship.drag :is(.bm-hull,.bm-crew) .bm-pic{ transform:translateY(-16%) scale(1.1); }
+.bm-put .bm-ship.v.drag .bm-hull .bm-pic{ transform:translateX(-3%) scale(1.1); }
+.bm-put .bm-ship.drag.bad{ background:var(--color-crt-r); outline-color:var(--color-error); }
+.bm-put .bm-ship.drag.bad .bm-hull{ opacity:.55; }
+.bm-put .bm-ship.bad .bm-crew .bm-pic{ animation:bm-shiver 200ms steps(2) infinite; }
+.bm-ship.spin{ transform-origin:calc(var(--c) / 2) calc(var(--c) / 2); animation:bm-turn 240ms cubic-bezier(.2,1.4,.4,1) var(--r,0s) backwards; }
+.bm-ship.spin.v{ --a:-90deg; }
+@keyframes bm-turn{ from{ transform:rotate(var(--a,90deg)); } }
+@keyframes bm-shiver{ 50%{ transform:rotate(12deg); } }
+.bm-cap .bm-hint{ color:var(--color-accent-2); font-weight:700; }
+.bm-acts{ display:flex; gap:var(--space-sm); width:var(--w); }
+.bm-acts .btn{ flex:1; }
+.bm-who{ width:100%; }
+/* 下場玩的主持人：兩邊並排，「幫他擺好」才不會被主持列蓋住 */
+body.has-bar .bm-who{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 var(--space-md); }
+body.has-bar .bm-who .item{ min-height:48px; padding-block:2px; border:0; }
+body.has-bar .bm-who .who b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.has-bar .bm:has(> .bm-who .btn){ --rest:428px; }
+.bm-fire{ width:var(--w); min-height:56px; font-size:var(--text-xl); }
+/* 還不能按：跟主持列一樣是虛線框，字要看得清楚 */
+.bm-fire:disabled{ background:transparent; border:2px dashed var(--color-accent); box-shadow:none; color:var(--color-ink-2); opacity:1; }
+/* 小張的海：沒輪到的人點一下換成大張 */
+.bm-mini{ --w:168px; display:grid; gap:4px; margin-top:var(--space-xs); padding:0; background:none; border:0; color:inherit; font:inherit; text-align:left; }
+button.bm-mini{ cursor:pointer; }
+button.bm-mini:active .bm-sea{ outline-color:var(--color-accent-2); }
+/* 砲彈從對面飛過來：外層往旁邊走，裡面的彈上去再掉下來 */
+.bm-shell,.bm-fx{ position:absolute; z-index:4; left:calc(var(--x) * var(--c)); top:calc(var(--y) * var(--c)); width:var(--c); height:var(--c); pointer-events:none; }
+.bm-shell{ animation:bm-over 900ms linear var(--t,0s) both; }
+.bm-shell .bm-pic{ width:100%; animation:bm-lob 900ms linear var(--t,0s) both; }
+@keyframes bm-over{ from{ transform:translateX(calc(var(--from) * 700%)); } }
+@keyframes bm-lob{ 0%{ transform:translateY(160%) scale(1.4) rotate(0); animation-timing-function:cubic-bezier(.2,.6,.5,1); } 45%{ transform:translateY(-330%) scale(3) rotate(300deg); animation-timing-function:cubic-bezier(.5,0,.8,.5); } 100%{ transform:rotate(720deg); } }
+.bm-fx > *{ position:absolute; opacity:0; }
+/* 沒中：水柱，有時候帶出一條魚、一隻鴨子、一隻拖鞋 */
+.bm-fx > .bm-pic{ left:-90%; width:280%; }
+.bm-fx.miss > .bm-pic{ bottom:20%; height:290%; transform-origin:50% 100%; animation:bm-gush 1s ease-out var(--t,0s); }
+@keyframes bm-gush{ 0%{ opacity:1; transform:scale(.5,0); } 25%{ transform:scale(1,1.15); } 60%{ opacity:1; transform:scale(1.1,.9); } 100%{ opacity:0; transform:scale(1.5,0); } }
+.bm-junk{ left:-25%; bottom:20%; width:150%; height:150%; animation:bm-toss 1.9s linear var(--t,0s); }
+.bm-junk .bm-pic{ width:100%; animation:bm-whirl 1.9s linear var(--t,0s); }
+@keyframes bm-toss{ 0%{ opacity:1; transform:none; animation-timing-function:cubic-bezier(.2,.7,.5,1); } 40%{ transform:translate(20%,-190%); animation-timing-function:cubic-bezier(.5,0,.8,.4); } 72%{ transform:translate(55%,0); animation-timing-function:ease-out; } 82%{ transform:translate(62%,-26%); } 92%{ opacity:1; transform:translate(70%,0); } 100%{ opacity:0; transform:translate(70%,30%); } }
+@keyframes bm-whirl{ 40%{ transform:rotate(-400deg) scale(1.35); } 72%,100%{ transform:rotate(-720deg); } }
+/* 打中：爆炸閃一下，船員抱頭亂跑 */
+.bm-fx.hit > .bm-pic{ top:-90%; height:280%; animation:bm-bang 620ms steps(7) var(--t,0s); }
+@keyframes bm-bang{ 0%{ opacity:1; transform:scale(.2); } 30%{ transform:scale(1.25) rotate(20deg); } 50%{ transform:scale(.95) rotate(-10deg); } 70%{ opacity:1; transform:scale(1.35); } 100%{ opacity:0; transform:scale(1.5); } }
+.bm-fx .bm-crew{ --s:1; left:50%; height:115%; animation:bm-flee 1.9s linear calc(var(--t,0s) + 120ms); }
+.bm-fx .bm-crew:nth-of-type(2){ --s:-1; }
+.bm-fx .bm-crew:nth-of-type(3){ --s:.55; animation-direction:reverse; }
+.bm-fx .bm-crew .bm-pic{ animation:bm-shiver 180ms steps(2) infinite; }
+@keyframes bm-flee{ 0%{ opacity:1; transform:none; } 12%{ transform:translate(calc(var(--s) * 60%),-120%); } 24%{ transform:translate(calc(var(--s) * 150%),0); } 45%{ transform:translate(calc(var(--s) * -140%),30%); } 66%{ transform:translate(calc(var(--s) * 140%),-20%); } 85%{ opacity:1; transform:translate(calc(var(--s) * -90%),10%); } 100%{ opacity:0; transform:translate(calc(var(--s) * 60%),20%); } }
+/* 擊沉：整片震一下，大船翻過來沉下去，船員坐鴨子泳圈漂走。蓋在海上（電視蓋住兩片），演完露出沉船 */
+.bm-land .bm-sea:has(> .bm-show),.fc-bm:has(.bm-show){ animation:bm-quake 420ms linear var(--t,0s); }
+@keyframes bm-quake{ 12%{ transform:translate(-9px,6px) rotate(-1deg); } 28%{ transform:translate(8px,-7px) rotate(1deg); } 45%{ transform:translate(-7px,-4px); } 62%{ transform:translate(6px,5px) rotate(-.6deg); } 80%{ transform:translate(-3px,2px); } }
+.bm-show{ --h:var(--w); --c:min(calc(var(--w) * .8 / var(--l)),calc(var(--h) * .25)); --sea:color-mix(in oklab,var(--color-crt-b) 45%,var(--color-paper)); position:absolute; z-index:5; inset:0; overflow:hidden; background:var(--color-paper-2); opacity:0; pointer-events:none; animation:bm-scene 2100ms linear var(--t,0s); }
+@keyframes bm-scene{ 0%,86%{ opacity:1; } 100%{ opacity:0; } }
+.bm-boat{ position:absolute; width:calc(var(--l) * var(--c)); height:var(--c); }
+.bm-show > .bm-pic{ position:absolute; left:50%; bottom:22%; height:70%; translate:-50% 0; opacity:0; animation:bm-bang 620ms steps(7) var(--t,0s); }
+.bm-show .bm-boat{ left:calc(50% - var(--l) * var(--c) / 2); bottom:30%; animation:bm-drown 2100ms linear var(--t,0s) both; }
+@keyframes bm-drown{ 0%{ transform:none; } 5%{ transform:translateY(-14%) rotate(-6deg); } 10%{ transform:rotate(5deg); } 15%{ transform:rotate(-7deg); } 20%{ transform:rotate(3deg); } 28%{ transform:translateY(-55%) rotate(-10deg); } 36%{ transform:translateY(-10%) rotate(8deg) scaleY(-1); } 42%{ transform:translateY(-18%) rotate(-4deg) scaleY(-1); } 50%{ transform:translateY(0) rotate(12deg) scaleY(-1); } 78%,100%{ transform:translateY(330%) rotate(40deg) scaleY(-1); } }
+.bm-show .bm-boat .bm-crew{ height:calc(var(--c) * .8); translate:-50% -85%; }
+.bm-show .bm-boat .bm-crew .bm-pic{ animation:bm-shiver 180ms steps(2) infinite; }
+.bm-tide{ position:absolute; left:-15%; right:-15%; bottom:0; height:34%; overflow:hidden; background:var(--sea); border-top:6px solid var(--color-crt-c); animation:bm-swell 700ms ease-in-out infinite alternate; }
+.bm-tide .bm-pic{ width:100%; height:auto; fill:var(--color-crt-c); opacity:.5; }
+@keyframes bm-swell{ to{ transform:translate(3%,8%); } }
+.bm-show > .bm-crew{ --s:calc(min(var(--w),var(--h) * 1.2) * .26); left:calc(50% + (var(--i) - 1) * 30%); top:auto; bottom:calc(24% - var(--i) * 7%); height:var(--s); translate:-50% 0; animation:bm-drift 1200ms ease-out calc(var(--t,0s) + 850ms + var(--i) * 110ms) both; }
+.bm-show > .bm-crew > *,.bm-end.draw .bm-crew > *{ animation:bm-bob 520ms ease-in-out calc(var(--i) * -170ms) infinite alternate; }
+/* 玩家的角色坐在鴨子裡：跟鴨子同樣大小的像素，下半身被鴨子擋住。鴨子圖 24×18，角色 16×16 */
+.bm-pal{ position:relative; display:block; height:100%; }
+.bm-pal .px{ --px:calc(var(--s) * .8889); position:absolute; left:6.25%; top:-8%; }
+.bm-pal img.px.lin{ border-radius:0; box-shadow:none; }
+.bm-pal .bm-pic{ position:relative; }
+@keyframes bm-drift{ 0%{ opacity:0; transform:translateY(120%) scale(.6); } 22%{ opacity:1; transform:translateY(-55%) scale(1.15) rotate(-12deg); } 40%{ transform:translateY(0) rotate(6deg); } 100%{ transform:translateX(calc((var(--i) - .8) * 70%)); } }
+@keyframes bm-bob{ from{ transform:rotate(-7deg); } to{ transform:translateY(-7%) rotate(7deg); } }
+/* 結束後（和電視擺船時）蓋在整片海上的一幕 */
+.bm-end{ position:absolute; z-index:3; inset:0; overflow:hidden; pointer-events:none; }
+.bm-end.win,.bm-end.draw{ background:color-mix(in oklab,var(--color-paper) 84%,transparent); }
+.bm-end.win{ --c:calc(var(--w) / var(--n) / .8); display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; padding-top:4%; }
+.bm-end .bm-boat{ position:relative; flex:none; animation:bm-sway 480ms ease-in-out calc(var(--g,0s) - var(--i) * 480ms) infinite alternate; }
+@keyframes bm-sway{ from{ transform:translateX(-9%) rotate(-5deg); } to{ transform:translateX(9%) rotate(5deg); } }
+.bm-end.win .bm-crew{ height:calc(var(--c) * .95); translate:-50% -78%; }
+.bm-end.win .bm-crew .bm-pic{ animation:bm-jump 480ms cubic-bezier(.3,0,.7,1) calc(var(--g,0s) - var(--i) * 160ms) infinite alternate; }
+@keyframes bm-jump{ to{ transform:translateY(-26%); } }
+.bm-duck{ position:absolute; left:37%; top:38%; width:26%; height:26%; animation:bm-lonely 9s steps(36) var(--g,0s) infinite; }
+.bm-duck .bm-pic{ width:100%; }
+.bm-duck b{ position:absolute; left:-52%; top:-34%; padding:0 .35em; border:2px solid var(--color-shade); border-radius:var(--radius); background:var(--color-ink); color:var(--color-shade); font-family:var(--font-head); font-size:calc(var(--w) * .07); line-height:1.35; animation:bm-quack 3s steps(1) var(--g,0s) infinite; }
+@keyframes bm-lonely{ 0%,100%{ transform:translateX(115%); } 25%{ transform:rotate(-8deg); } 50%{ transform:translateX(-85%); } 75%{ transform:rotate(8deg); } }
+@keyframes bm-quack{ 40%{ opacity:0; } }
+.bm-end.draw .bm-crew{ --s:calc(var(--w) * .46); left:50%; top:50%; height:var(--s); translate:-50% -50%; }
+.bm-end:is(.busy,.ok) .bm-crew{ left:calc(50% + (var(--i) - 1) * 26%); height:20%; translate:-50% -50%; }
+.bm-end.busy .bm-crew{ animation:bm-rush 1.3s ease-in-out calc(var(--g,0s) - var(--i) * 500ms) infinite alternate; }
+.bm-end.busy .bm-crew .bm-pic{ animation:bm-shiver 200ms steps(2) infinite; }
+.bm-end.ok .bm-crew .bm-pic{ animation:bm-jump 480ms cubic-bezier(.3,0,.7,1) calc(var(--g,0s) - var(--i) * 160ms) infinite alternate; }
+@keyframes bm-rush{ from{ transform:translateX(-90%); } to{ transform:translateX(90%); } }
+@media (max-width:359px){ .bm-say.hurt{ --big:1.2; } }
+/* 小手機和橫放：標題讓給海面 */
+@media (max-height:600px){
+  body:has(.bm-sea) .mast{ display:none; }
+  .bm{ --rest:237px; }
+  .gm .bm{ --rest:300px; }
+  .gm .bm-over{ --rest:330px; }
+  body.has-bar .bm{ --rest:294px; }
+  body.has-bar .bm:has(> .bm-fire ~ .bm-tip){ --rest:318px; }
+  body.has-bar .bm:has(> .bm-who),body.has-bar .bm:has(> .bm-who .btn){ --rest:346px; }
+  body.has-bar .bm-over{ --rest:302px; }
+}
+/* 橫放：左邊一整排都是海，其他排在右邊 */
+@media (max-height:480px) and (orientation:landscape){
+  body:has(.bm-sea) main,body.has-bar:has(.bm-sea) #app{ padding-top:4px; }
+  .bm{ --rest:72px; margin-top:0; }
+  .gm:has(.bm){ margin-top:-4px; padding-top:0; border-top:0; }
+  .gm .bm{ --rest:124px; }
+  .gm .bm-over{ --rest:200px; --w:max(150px,calc(100 * var(--vh) - var(--rest))); }
+  body.has-bar .bm,body.has-bar .bm:is(.bm-over,:has(> .bm-tip),:has(> .bm-who),:has(> .bm-who .btn)){ --rest:calc(136px + env(safe-area-inset-bottom)); }
+  .bm:not(:has(.bm-put ~ .bm-put)){ display:grid; grid-template-columns:var(--w) minmax(0,1fr); grid-template-rows:repeat(9,auto) 1fr; align-items:center; gap:4px var(--space-lg); }
+  .bm:not(:has(.bm-put ~ .bm-put)) > *{ grid-column:2; }
+  .bm:not(:has(.bm-put ~ .bm-put)) > .bm-sea{ grid-area:1 / 1 / span 10; align-self:start; margin-top:4px; }
+  .bm > :is(.bm-cap,.bm-fire,.bm-acts){ width:100%; }
+  .bm > .bm-mini{ justify-self:center; }
+  body.has-bar:has(.bm-sea) .host-tag{ left:auto; right:max(var(--space-md),env(safe-area-inset-right)); }
+}
+/* 電視：兩片海並排 */
+.fc-bm{ --drop:min(10vw,10vh); --big:3.2; --w:min(42vw,calc(100vh - 250px)); }
+@supports (height:100dvh){ .fc-bm{ --w:min(42vw,calc(100dvh - 250px)); } }
+.fc-page.fc-bm{ isolation:isolate; }
+.fc-bm .bm-head{ --t-w:min(11.2vw,16vh); grid-template-columns:var(--t-w) minmax(0,1fr) var(--t-w); min-height:min(9vw,13vh); }
+.fc-bm .bm-head > .bm-say{ grid-column:2; }
+.fc-bm .bm-head > .bm-left{ grid-column:3; }
+.fc-bm .bm-say{ font-size:min(6vw,9vh); line-height:1.15; }
+.fc-bm .bm-left{ font-size:min(7vw,10vh); }
+.fc-bm .bm-sub{ width:100%; font-size:min(3vw,4vh); }
+.fc-bm .bm-show{ --w:100vw; --h:84vh; }   /* 電視：蓋滿整頁 */
+.bm-two{ display:flex; justify-content:center; gap:5vw; }
+.bm-half{ display:grid; align-content:start; gap:1vh; }
+.bm-name{ display:flex; align-items:center; justify-content:space-between; gap:.5em; width:var(--w); font-size:min(3.4vw,5vh); white-space:nowrap; }
+.bm-name > span:first-of-type{ margin-right:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.bm-name > .chip{ display:block; }
+.bm-ships{ flex:none; color:var(--color-ink-2); }
+.bm-half.shoot .bm-name > span:first-of-type{ box-shadow:0 0 0 4px var(--color-accent-2); border-radius:var(--radius); }
+.bm-half.shoot .bm-name > span[class=""]{ padding-inline:.25em; background:var(--color-accent-2); color:var(--color-accent-ink); }
+.bm-half.under .bm-sea{ outline:6px solid var(--color-accent-2); }
+@media (orientation:portrait){ .fc-bm{ --w:min(80vw,calc(50vh - 130px)); } .bm-two{ flex-direction:column; gap:2vh; } }

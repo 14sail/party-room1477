@@ -126,6 +126,7 @@ class World {
     await context.route('**/*', (route) => this.serve(route));
     await context.exposeBinding('__fb', (_, op, args) => this.handle(device, op, JSON.parse(args)));
     await context.addInitScript(prepare);
+    await context.addInitScript((n) => (window.__device = n), name);
     await context.addInitScript((s) => {
       if (!sessionStorage.ready) Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v));
       sessionStorage.ready = 1;
@@ -287,8 +288,8 @@ class Device {
   async tap(target) {
     const css = /^[#.[]|^button|^label/.test(target);
     const el = (css ? this.page.locator(target) : this.page.getByRole('button', { name: target, exact: true })).first();
-    // 「下一步」換成別的動作後半秒內不收（防連點），人不會按這麼快
-    if (await el.evaluate((b) => !!b.closest('.next'))) await this.world.tick(500);
+    // 「下一步」換成別的動作後0.6 秒內不收（防連點），人不會按這麼快
+    if (await el.evaluate((b) => !!b.closest('.next'))) await this.world.tick(700);
     await el.click();
     await this.world.tick(100);
   }

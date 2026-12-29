@@ -10,9 +10,12 @@ import {
   Sfx,
   askBtn,
   canPeek,
+  capOnly,
+  hostPlays,
   info,
   myPid,
   nameOf,
+  players,
   plays,
   refresh,
   sNow,
@@ -126,6 +129,42 @@ function resultHtml(s, i) {
 
 const mineBuzz = (s) => ((s.buzz || {})[s.qi] || {})[S.uid];
 
+// 能用手機作答的有哪幾邊（個人玩一人一邊）：問號要知道大家答完了沒
+const sidesIn = () => [
+  ...new Set(
+    players()
+      .filter((p) => p.by && (!teamPlay() || !capOnly() || (team(sideOf(p.id)) || {}).cap === p.id))
+      .map((p) => sideOf(p.id))
+      .filter(Boolean),
+  ),
+];
+
+// 這支手機還能搶、或搶到了還沒答（排在別人後面也算）：公布前要多問一次
+function unanswered(s) {
+  const j = judge(s, s.qi);
+  if (j.list.some((r) => r.u === S.uid && r.a === null)) return '你還沒答，確定？';
+  return !whyNot() && !j.list.some((r) => r.side === sideOf(myPid())) && '你還沒搶，確定？';
+}
+
+// 搶答時問號說的話；都答錯、沒有人能再搶才是「現在按「公布答案」」
+function buzzTip(s) {
+  const j = judge(s, s.qi);
+  if (hostPlays()) {
+    if (j.now && j.now.u === S.uid) return '打好答案，按「送出」';
+    if (j.list.some((r) => r.u === S.uid && r.a === null)) return '等前面的人答完';
+    if (!whyNot() && unanswered(s)) return '會的就按「搶答！」';
+  }
+  if (j.now) return '等搶到的人答完';
+  return sidesIn().some((id) => !j.list.some((r) => r.side === id)) ? '等人搶答，都不會再公布' : '';
+}
+
+const soundTip = () =>
+  !info().tv && !S.hostSound
+    ? '<p class="banner info" style="margin-top:var(--space-sm)">沒有電視，由你的手機念題：先打開右上角的聲音</p>'
+    : '';
+const tvTip = () =>
+  info().tv ? '<p class="banner info" style="margin-top:var(--space-sm)">電視要先點「開始觀賽」才有聲音</p>' : '';
+
 const soft = (t) => `<p class="soft" style="margin-top:var(--space-md)">${esc(t)}</p>`;
 
 // 手機：搶答鈕、作答框，或為什麼不能搶
@@ -155,13 +194,14 @@ APPS.dg = {
   next() {
     const s = st();
     const p = stage(s);
-    const wait = (label) => ({ act: 'dgQ', label, disabled: true });
+    const wait = (label, tip) => ({ act: 'dgQ', label, disabled: true, tip });
     if (p === 'idle') return { act: 'dgStart', label: '開始念題' };
     if (p === 'end') return { act: 'dgStart', label: '再一局' };
-    if (p === 'cd') return wait('準備');
-    if (p === 'read' || p === 'ask') return wait('念題中');
-    if (p === 'qcd') return wait('倒數中');
-    if (p === 'buzz') return { act: 'dgReveal', label: '公布答案' };
+    if (p === 'cd') return wait('準備', '準備紙筆');
+    if (p === 'read') return wait('念題中', '聽題目，畫在紙上');
+    if (p === 'ask') return wait('念題中', '念完就能搶答');
+    if (p === 'qcd') return wait('倒數中', '倒數完就能搶答');
+    if (p === 'buzz') return { act: 'dgReveal', label: '公布答案', hold: unanswered(s), tip: buzzTip(s) };
     const n = p === 'drawn' ? 0 : s.qi + 1;
     return n < QN ? { act: 'dgQ', label: `出第 ${n + 1} 題` } : { act: 'dgEnd', label: '公布全部答案' };
   },
@@ -182,18 +222,14 @@ APPS.dg = {
       )
       .join('')}</div>`;
   },
+  more() {
+    return APPS.dg.idle() ? '' : `<div class="acts">${askBtn('dgStop', '這局不算', '確定不算')}</div>`;
+  },
   host() {
     const s = st();
     const p = stage(s);
-    let h =
-      !info().tv && !S.hostSound
-        ? '<p class="banner info" style="margin-top:var(--space-sm)">沒有電視，由你的手機念題：先打開右上角的聲音</p>'
-        : '';
-    if (p === 'idle' || p === 'end') {
-      if (info().tv)
-        h += '<p class="banner info" style="margin-top:var(--space-sm)">電視要先點「開始觀賽」才有聲音</p>';
-      return h + (p === 'end' ? allList(s) : '');
-    }
+    let h = soundTip();
+    if (p === 'idle' || p === 'end') return h + tvTip() + (p === 'end' ? allList(s) : '');
     let look = '';
     if (p === 'cd' || p === 'read')
       h += `<p class="stp-tg">${
@@ -217,16 +253,23 @@ APPS.dg = {
   phone() {
     const s = st();
     const p = stage(s);
-    if (p === 'idle') return '<p class="soft" style="margin-top:var(--space-md)">等主持人開始。</p>';
-    if (p === 'cd') return `<p class="stp-tg">準備紙筆</p><p class="stp-n dg-live">${big(s)}</p>`;
+    const host = hostPlays();
+    const tip = host ? soundTip() : '';
+    if (p === 'idle')
+      return `${tip}${host ? tvTip() : ''}<p class="soft" style="margin-top:var(--space-md)">${
+        host ? '準備紙筆，按「開始念題」' : '等主持人開始。'
+      }</p>`;
+    if (p === 'cd') return `${tip}<p class="stp-tg">準備紙筆</p><p class="stp-n dg-live">${big(s)}</p>`;
     if (p === 'read')
-      return `<p class="stp-tg">畫第 <b class="dg-k">${curK(s) + 1}</b> 個</p>${dots(
+      return `${tip}<p class="stp-tg">畫第 <b class="dg-k">${curK(s) + 1}</b> 個</p>${dots(
         s,
-      )}<p class="soft" style="text-align:center;margin-top:var(--space-sm)">聽${info().tv ? '電視' : '主持人的手機'}念，畫在紙上</p>`;
+      )}<p class="soft" style="text-align:center;margin-top:var(--space-sm)">聽${info().tv ? '電視' : host ? '你的手機' : '主持人的手機'}念，畫在紙上</p>`;
     if (p === 'drawn')
-      return '<p class="stp-tg">畫完了！</p><p class="soft" style="text-align:center">等主持人出題</p>';
+      return `${tip}<p class="stp-tg">畫完了！</p><p class="soft" style="text-align:center">${
+        host ? '按「出第 1 題」' : '等主持人出題'
+      }</p>`;
     if (p === 'end') return `<p class="stp-tg">全部答案</p>${allList(s)}`;
-    return `<p class="stp-tg">${qHead(s)}</p><p class="dg-q">${esc(qText(s, qs(s)[s.qi]))}</p>${buzzArea(
+    return `${tip}<p class="stp-tg">${qHead(s)}</p><p class="dg-q">${esc(qText(s, qs(s)[s.qi]))}</p>${buzzArea(
       s,
     )}${resultHtml(s, s.qi)}`;
   },
@@ -393,7 +436,7 @@ whilePlaying('dg', 150, () => {
   const sk = p + (p === 'read' ? curK(s) : '') + (p === 'qcd' || p === 'cd' ? big(s) : '');
   if (sk !== lastSk) {
     lastSk = sk;
-    if (S.tab === 'game' || S.tab === 'me') refresh();
+    if (S.tab === 'game') refresh();
   }
 });
 

@@ -1,5 +1,5 @@
 // 就你最會算的每一種情況：不分隊、分隊、只讓小隊長、主持人也玩、沒電視；整局只按「下一步」
-const { startGame, openPlayer, endGame } = require('../room-setup.cjs');
+const { startGame, openPlayer, endGame, more, shut } = require('../room-setup.cjs');
 module.exports = async (w) => {
   const next = async (d, label) => {
     const now = await d.page.locator('.next .go').innerText();
@@ -110,7 +110,8 @@ module.exports = async (w) => {
   g = await again({}, { plays: true });
   const { host } = g;
   await next(host, '出題');
-  await host.sees('? ? ? ?');
+  await host.sees('題目好了，按「開始」');
+  await host.notSees(g.play().d.split('').join(' '));
   await count(host, '[data-act=c24Peek]', 0);
   await next(host, '開始');
   await count(host, '.host-bar .next .go:disabled', 1);
@@ -119,13 +120,13 @@ module.exports = async (w) => {
   await host.act('c24Buzz');
   await host.sees('第 1 個想到');
   await host.notSees('全部解答');
-  await host.tap('[data-tab=game]');
+  await host.act('sheet', { id: 'more' });
   await host.notSees('看解答', '全部解答');
-  await host.tap('[data-tab=me]');
+  await shut(host);
   await next(host, '公布解答');
-  await host.act('barScore');
+  await more(host, 'score');
   await winner(host, 'p:p3');
-  await host.act('barScore');
+  await shut(host);
   await next(host, '下一題');
   await next(host, '開始');
   await w.tick(3200);

@@ -31,12 +31,17 @@ export const S = {
   scoreTo: '', // 沒在玩遊戲時，一起加分要給個人還是隊伍
   pickedFor: '', // 已經幫主持人選過的那一局結果，不要重選
   multi: false, // 計分榜的「一次加很多人」打開
-  barOpen: false, // 下場玩時，底部主持列的加分打開
+  sheet: '', // 從底部拉上來的面板：more 更多、me 我、help 怎麼主持（sheet.js）
+  sec: '', // 「更多」展開的那一段
   setOpen: null, // 遊戲設定展開；null 是照進度自動
+  linesOpen: false, // 下場玩的主持人：開始前的玩法說明展開
   screenOn: false, // 這支手機當電視，已經點過開始
   inviteOpen: false, // 頂端「邀請」打開的玩家入口
   avOpen: false, // 選形象
   avSkip: false,
+  avNew: false, // 下場玩的主持人剛選完名字：接著選形象
+  goKey: '', // 現在「下一步」那幾顆的動作，goAt 是換掉的時間：剛換掉先不收（防連點）
+  goAt: 0,
   nameOpen: false,
   libOpen: null, // 遊戲庫清單展開
   newGame: false, // 新增遊戲的表單

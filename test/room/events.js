@@ -1,7 +1,7 @@
 // 點擊、送出、輸入怎麼分派到 actions.js 和各遊戲。
 import { ref, runTransaction } from '../shared/firebase.js';
 import { base, db, save } from './db.js';
-import { $app, $focus, $invite, $sound } from './page.js';
+import { $app, $focus, $invite, $me, $sound } from './page.js';
 import { S } from './state.js';
 import { store, toast } from '../shared/util.js';
 import { Sfx, soundOn } from './sound.js';
@@ -34,6 +34,9 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$focus.hidden && role() !== 'tv') {
     const b = $focus.querySelector('[data-fc="close"]');
     if (b) b.click();
+  } else if (e.key === 'Escape' && S.sheet) {
+    act.sheetClose();
+    render();
   }
 });
 
@@ -45,27 +48,22 @@ async function handleAct(b) {
   if (b.disabled) return;
   const k = b.dataset.act;
   if (b.closest('.next')) {
+    if (Date.now() - S.goAt < 600) return; // 按鈕剛換成別的（別台裝置換的也算），手指是要按原本那顆
     if (k !== nextAct && Date.now() - nextAt < 500) return;
     nextAct = k;
     nextAt = Date.now();
   }
   const d = b.dataset;
-  const kk = k + (d.id || '');
+  const kk = k + (d.id || '') + (d.hold || ''); // 問的話換了（還沒搶變成還沒答），要重新按兩下
   if (S.busy) {
     toast('還在存，等一下');
     return;
   }
   let r;
-  if (sure[k]) {
-    if (S.asking === kk && Date.now() - S.askedAt < 5000) {
-      S.asking = '';
-      S.busy = true;
-      try {
-        r = await sure[k](d, b);
-      } finally {
-        S.busy = false;
-      }
-    } else {
+  const hold = d.hold !== undefined; // 自己還沒作答就要結束這一輪：也要按兩下（catalog.js 的 next）
+  if (sure[k] || hold) {
+    const waited = Date.now() - S.askedAt;
+    if (S.asking !== kk || waited >= 5000) {
       S.asking = kk;
       S.askedAt = Date.now();
       render();
@@ -77,18 +75,20 @@ async function handleAct(b) {
       }, 5000);
       return;
     }
-  } else if (act[k] || APP_ACT[k]) {
+    if (hold && waited < 400) return; // 手快連點不算確認
+  }
+  const inGame = b.closest('.sec-game .sec-body'); // 「更多」裡遊戲自己的按鈕：按完回到遊戲
+  const run = sure[k] || act[k] || APP_ACT[k];
+  if (run) {
     S.asking = '';
     S.busy = true;
     try {
-      r = await (act[k] || APP_ACT[k])(d, b);
+      r = await run(d, b);
+      if (r !== false && inGame) S.sheet = '';
       if (r !== false && isGo(k)) {
         await introToGame();
         S.setOpen = null;
-        if (hostPlays() && myPid() && S.tab !== 'me') {
-          S.tab = 'me';
-          scrollTo(0, 0);
-        }
+        if (hostPlays() && myPid()) scrollTo(0, 0);
       }
     } finally {
       S.busy = false;
@@ -102,13 +102,14 @@ document.addEventListener('click', (e) => {
   if (t && !$focus.contains(t)) {
     S.tab = t.dataset.tab;
     S.asking = '';
+    S.sheet = '';
     S.openRow = '';
     render();
     scrollTo(0, 0);
     return;
   }
   const b = e.target.closest('[data-act]');
-  if (b && $app.contains(b)) handleAct(b);
+  if (b && ($app.contains(b) || $me.contains(b))) handleAct(b);
 });
 
 $app.addEventListener('change', async (e) => {

@@ -106,7 +106,7 @@ button.bl-bowl{ cursor:pointer; -webkit-user-select:none; user-select:none; }
 .bl-levels li{ display:grid; grid-template-columns:1.25rem repeat(3,minmax(0,1fr)); align-items:center; gap:var(--space-xs); }
 .bl-levels b{ text-align:center; font-family:var(--font-figure); }
 .bl-levels select{ padding-inline:4px 0; }
-/* 電視：上面一條固定高，剩下全部給碗。下面留 .35 格，碗從前面繞過去才不會跑出畫面 */
+/* 電視：上面一條固定高，剩下全部給碗。下面留 .5 格，碗從前面繞過去才不會被色條切到 */
 .fc-page.fc-bl{ --vh:1vh; --head:calc(14 * var(--vh)); justify-content:flex-start; gap:0; padding-block:calc(1.5 * var(--vh)); }
 @supports (height:100dvh){ .fc-page.fc-bl{ --vh:1dvh; } }
 .fc-bl .bl-main{ flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; }
@@ -116,7 +116,7 @@ button.bl-bowl{ cursor:pointer; -webkit-user-select:none; user-select:none; }
 .focus:has(.fc-close) .fc-bl .bl-top{ right:calc(3vw + 56px); }
 .fc-bl :is(.bl-say,.bl-verdict){ --line:58vw; display:grid; flex:none; align-content:center; width:var(--line); height:var(--head); margin:0; font-size:min(calc(10.5 * var(--vh)),max(calc(var(--line) / var(--fit,5)),min(calc(5.8 * var(--vh)),calc(var(--line) * 1.75 / var(--fit,5))))); line-height:1.15; }
 .fc-bl .bl-verdict.no{ display:flex; font-size:calc(12.5 * var(--vh)); line-height:1; white-space:nowrap; }
-.fc-bl .bl-board{ --cw:calc(91vw / var(--w)); --ch:min(calc((95 * var(--vh) - 28px - var(--head)) / (var(--h) + .35)),calc(var(--cw) * 1.25)); --u:min(var(--cw),calc(var(--ch) / .94)); --uh:min(calc(var(--ch) / .94),calc(var(--u) * 1.3)); max-width:none; flex:none; margin:auto; translate:0 calc(var(--ch) * -.1); }
+.fc-bl .bl-board{ --cw:calc(91vw / var(--w)); --ch:min(calc((95 * var(--vh) - 28px - var(--head)) / (var(--h) + .5)),calc(var(--cw) * 1.25)); --u:min(var(--cw),calc(var(--ch) / .94)); --uh:min(calc(var(--ch) / .94),calc(var(--u) * 1.3)); max-width:none; flex:none; margin:auto; translate:0 calc(var(--ch) * -.25); }
 .fc-bl .bl-verdict.no + .bl-board{ animation:bl-jolt 260ms linear 230ms; }
 @media (orientation:portrait){
   .fc-page.fc-bl{ --head:calc(20 * var(--vh)); }

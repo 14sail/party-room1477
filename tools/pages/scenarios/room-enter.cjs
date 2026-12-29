@@ -76,6 +76,7 @@ module.exports = async (w) => {
   await host.tap('button:has-text("凱西")');
   await w.snap('主持人選形象');
   await host.act('setAv', { id: 'lin' });
+  await host.tap('.me-btn');
   await host.sees('換名字');
   await w.snap('主持人下場');
   await host.act('nameOpen');

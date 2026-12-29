@@ -1,5 +1,5 @@
 // 米有那麼簡單：個人挑人比、分隊、主持人下場、沒電視、六欄放得下、有人被刪
-const { startGame } = require('../room-setup.cjs');
+const { startGame, more } = require('../room-setup.cjs');
 const picked = (d) =>
   d.page.locator('[data-act=pick][aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.id).join());
 const want = (got, ok, what) => {
@@ -75,7 +75,8 @@ module.exports = async (w) => {
   await w.edit((d) => delete d.rooms.PARTY2.players.p1); // 有人被刪，畫面不能壞
   await g.tv.notSees('小安');
   await next(g.host);
-  want(JSON.stringify(g.play()), '{"pick":"p1,p4,p2"}', '再一局只留挑好的人');
+  want(Object.keys(g.play()).join(), 'n,pick', '再一局只留挑好的人和新的局號');
+  want(g.play().pick, 'p1,p4,p2', '再一局還是這些人');
 
   // 舊資料 open: true 也要能看
   await w.edit(
@@ -129,7 +130,7 @@ module.exports = async (w) => {
   await g.host.act('rcPick', { id: 'p1' });
   await w.snap('分隊');
 
-  // 主持人＋玩家（有電視、沒電視）：填數字在遊戲分頁，公布後切到我，要改或再一局會回來
+  // 主持人＋玩家（有電視、沒電視）：填數字、公布、要改、再一局都在同一頁
   for (const noTv of [false, true]) {
     await again(w);
     g = await startGame(w, 'rice', {}, { solo: true, plays: true, noTv });
@@ -142,7 +143,7 @@ module.exports = async (w) => {
     await next(g.host);
     await w.tick(4000);
     await g.host.sees('凱西（你）', '差 10 克', '收起結果');
-    await g.host.act('barScore');
+    await more(g.host, 'score');
     want(await picked(g.host), 'p:p3', '主持列預選');
     await g.host.act('scoreMany', { d: 50 });
     await g.host.act('rcHide');

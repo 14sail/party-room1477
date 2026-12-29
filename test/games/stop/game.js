@@ -8,6 +8,7 @@ import {
   Sfx,
   askBtn,
   capOnly,
+  hostPlays,
   myPid,
   nameOf,
   player,
@@ -167,9 +168,23 @@ APPS.stop = {
     .join('')}`,
   next() {
     const p = stage(st());
+    const mine = !whyNot() && !myHit(st());
     return p === 'idle' || p === 'open'
       ? { act: 'stpStart', label: p === 'open' ? '再一局' : '開始' }
-      : { act: 'stpOpen', label: '揭曉', disabled: p === 'cd' };
+      : {
+          act: 'stpOpen',
+          label: '揭曉',
+          disabled: p === 'cd',
+          hold: p === 'run' && mine && '你還沒按，確定？',
+          tip:
+            p === 'cd'
+              ? '準備，倒數中'
+              : p === 'run' && hostPlays() && mine
+                ? '覺得到了就按「停！」'
+                : p === 'run' && results(st()).miss.length
+                  ? '等大家按完，再揭曉'
+                  : '',
+        };
   },
   idle() {
     return ['idle', 'open'].includes(stage(st()));
@@ -202,6 +217,9 @@ APPS.stop = {
       ? { key: `stop:${s.st}`, p: win.map((r) => r.p), t: win.flatMap((r) => (r.t ? r.t.id : [])) }
       : null;
   },
+  more() {
+    return APPS.stop.idle() ? '' : `<div class="acts">${askBtn('stpStop', '這局不算', '確定不算')}</div>`;
+  },
   host() {
     const s = st();
     const p = stage(s);
@@ -210,7 +228,7 @@ APPS.stop = {
     if (p === 'open') return tg + resultHtml(s);
     return `${tg}<p class="stp-n stp-live">${bigNum(s)}</p><p class="turn" style="margin-top:0"><span class="stp-count">${
       Object.keys(s.hit || {}).length
-    }</span> / ${canHit().length} 人按了</p><div class="acts">${askBtn('stpStop', '這局不算', '確定不算')}</div>`;
+    }</span> / ${canHit().length} 人按了</p>${APPS.stop.more()}`;
   },
   phone() {
     const s = st();
@@ -218,10 +236,19 @@ APPS.stop = {
     const mine = myHit(s);
     const no = whyNot();
     if (p === 'idle')
-      return `<p class="soft" style="margin-top:var(--space-md)">${no ? esc(no) : '等主持人開始。'}</p>`;
+      return `<p class="soft" style="margin-top:var(--space-md)">${
+        no ? esc(no) : hostPlays() ? '選好就按「開始」' : '等主持人開始。'
+      }</p>`;
     let h = `<p class="stp-tg">目標 <b>${sec(s.tg)}</b> 秒</p>`;
     if (p === 'open') return h + resultHtml(s);
-    if (mine) return `${h}<p class="stp-n">${sec(mine.ms)}</p><p class="turn" style="margin-top:0">按了！等揭曉</p>`;
+    if (mine)
+      return `${h}<p class="stp-n">${sec(mine.ms)}</p><p class="turn" style="margin-top:0">${
+        !hostPlays()
+          ? '按了！等揭曉'
+          : `${Object.keys(s.hit).length} / ${canHit().length} 人按了</p><p class="soft" style="text-align:center">${
+              p === 'run' && results(s).miss.length ? '等大家按完' : '按「揭曉」'
+            }`
+      }</p>`;
     h += `<p class="stp-n stp-live">${bigNum(s)}</p>`;
     if (no) return `${h}<p class="turn" style="margin-top:0">${esc(no)}</p>`;
     if (p === 'late') return `${h}<p class="turn" style="margin-top:0">時間過了</p>`;
@@ -283,7 +310,7 @@ whilePlaying('stop', 100, () => {
   });
   if (p !== lastPhase) {
     lastPhase = p;
-    if (S.tab === 'game' || S.tab === 'me') refresh(); // me＝主持人自己也下場玩
+    if (S.tab === 'game') refresh();
   }
 });
 

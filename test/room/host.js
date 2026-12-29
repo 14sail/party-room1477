@@ -1,9 +1,9 @@
-// 主持人的遊戲分頁：今天的遊戲、遊戲庫、投影按鈕。
+// 主持人的遊戲分頁：今天的遊戲、遊戲庫、投影按鈕。下場玩的主持人開了遊戲就是玩家畫面＋底部主持列。
 import { esc } from '../shared/util.js';
 import { ICON } from '../shared/icons.js';
 import { S } from './state.js';
-import { cur, fc, hasTeams, hostPlays, info, myPid } from './data.js';
-import { THEMES, avOf } from './look.js';
+import { cur, fc, hasTeams, hostPlays, info, myPid, player, players } from './data.js';
+import { THEMES } from './look.js';
 import { GAMES, MODES, MODE_BTN } from '../games/list.js';
 import {
   APPS,
@@ -21,7 +21,9 @@ import {
   teamPlay,
 } from './catalog.js';
 import { askBtn } from './render.js';
-import { pickWinners, picked, scorePanel } from './scoring.js';
+import { scorePanel, winRow } from './scoring.js';
+import { appView, avView, gameTitle, linesHtml, namesHtml } from './me.js';
+import { helpBtn } from './sheet.js';
 
 // 下一步：整場最大的一顆按鈕，兩種主持人畫面共用
 export function nextBtns(big) {
@@ -29,46 +31,51 @@ export function nextBtns(big) {
   const n = app && app.next && !needTeams() ? app.next() : null;
   if (!n) return '';
   const btn = (x, cls) => {
-    const k = x.act + (x.id || '');
-    return `<button class="btn ${cls}${S.asking === k ? ' warn' : ''}" data-act="${x.act}"${
+    const hold = hostPlays() && x.hold;
+    const asked = hold && S.asking === x.act + (x.id || '') + hold;
+    return `<button class="btn ${cls}${asked ? ' warn' : ''}" data-act="${x.act}"${
       x.d === undefined ? '' : ` data-d="${esc(x.d)}"`
-    }${x.id ? ` data-id="${esc(x.id)}"` : ''}${x.disabled ? ' disabled' : ''}>${
-      S.asking === k ? x.sure || '確定' : esc(x.label)
-    }</button>`;
+    }${x.id ? ` data-id="${esc(x.id)}"` : ''}${hold ? ` data-hold="${esc(hold)}"` : ''}${x.disabled ? ' disabled' : ''}>${esc(
+      asked ? hold : x.label,
+    )}</button>`;
   };
   return `<div class="next${big ? ' big' : ''}">${btn(n, 'go')}${n.alt ? btn(n.alt, '') : ''}</div>`;
 }
 
-// 投影要放什麼
-function castHtml() {
-  const f = fc();
-  const it = curItem();
-  const pages = [
+// 投影可以放什麼
+const castPages = () =>
+  [
     ['board', '計分榜'],
     ['qr', '入場 QR'],
     ['text', '白板'],
   ]
     .concat(info().gift ? [['gift', '交換禮物']] : [])
     .concat(
-      it
+      curItem()
         ? [
             ['intro', '遊戲說明'],
             ['game', '遊戲畫面'],
           ]
         : [],
     );
-  const nowName = f
-    ? (pages
-        .concat([
-          ['draw', '隨機分隊'],
-          ['gift', '交換禮物'],
-        ])
-        .find((p) => p[0] === f.p) || [])[1] || ''
-    : '';
-  let h = `<section><div class="head"><h2>${info().tv ? '電視顯示' : '投影到手機'}</h2><span class="soft small">${
-    f ? `正在放：${nowName}` : info().tv ? '沒投影，放排行榜' : '沒在放'
-  }</span></div>`;
-  h += `<div class="tvbtns">${pages
+export const castTitle = () => (info().tv ? '電視' : '投影到手機');
+export const castName = () =>
+  (castPages()
+    .concat([
+      ['draw', '隨機分隊'],
+      ['gift', '交換禮物'],
+    ])
+    .find((p) => p[0] === (fc() || {}).p) || [])[1] || '';
+
+function castHtml() {
+  return `<section><div class="head"><h2>${info().tv ? '電視顯示' : '投影到手機'}</h2><span class="soft small">${
+    fc() ? `正在放：${castName()}` : info().tv ? '沒投影，放排行榜' : '沒在放'
+  }</span></div>${castBody()}</section>`;
+}
+
+export function castBody() {
+  const f = fc();
+  let h = `<div class="tvbtns">${castPages()
     .map(
       ([p, t]) => `<button class="btn" data-act="fcGo" data-id="${p}" aria-pressed="${!!f && f.p === p}">${t}</button>`,
     )
@@ -83,7 +90,7 @@ function castHtml() {
   if (f && f.p === 'text')
     h +=
       '<label class="fld" style="margin-top:var(--space-md)"><span>白板的字</span><textarea id="f-board" data-draft="board" maxlength="300" placeholder="打的字大家馬上看到"></textarea></label>';
-  return `${h}</section>`;
+  return h;
 }
 
 const seg = (act, now, list) =>
@@ -96,9 +103,11 @@ const seg = (act, now, list) =>
     )
     .join('')}</div>`;
 
-// 遊戲設定：怎麼玩、誰能按、遊戲自己的設定。還沒開始時展開，開始後收起來
-function settingsHtml(app) {
-  const idle = !app || !app.idle || app.idle();
+const idleNow = (app) => !app || !app.idle || app.idle();
+
+// 遊戲設定：怎麼玩、誰能按、遊戲自己的設定
+export function settingsBody(app) {
+  const idle = idleNow(app);
   const it = curItem();
   const mode = curMode();
   let h = '';
@@ -114,10 +123,17 @@ function settingsHtml(app) {
       ['cap', '只讓小隊長', !idle || !canCap()],
     ])}${canCap() ? '' : '<p class="soft small">每隊的小隊長都進來才能用</p>'}`;
   if (app && app.setup && idle) h += app.setup();
+  return h;
+}
+
+// 只主持的人：還沒開始時展開，開始後收起來
+function settingsHtml(app) {
+  const h = settingsBody(app);
   if (!h) return '';
+  const idle = idleNow(app);
   const open = S.setOpen === null ? idle && !(app && app.result && app.result()) : S.setOpen;
   return `<div class="game-set"><button class="lib-head" data-act="setToggle" aria-expanded="${open}"><b>設定</b><span class="soft small">${[
-    it.modes.length > 1 ? MODE_BTN[mode] : '',
+    curItem().modes.length > 1 ? MODE_BTN[curMode()] : '',
     capOnly() ? '只讓小隊長' : '',
   ]
     .filter(Boolean)
@@ -129,7 +145,7 @@ function gameHtml() {
   const it = curItem();
   const app = curApp();
   const f = fc();
-  let h = `<section class="gm"><h2>${esc(it.name)}</h2>`;
+  let h = `<section class="gm"><div class="gm-name"><h2>${esc(it.name)}</h2>${helpBtn()}</div>`;
   h += `<div class="gm-tools"><button class="btn sm" data-act="fcGo" data-id="intro" aria-pressed="${
     !!f && f.p === 'intro'
   }">${ICON.play}${f && f.p === 'intro' ? '重播說明' : '播放說明'}</button><button class="btn sm" data-act="fcGo" data-id="game" aria-pressed="${
@@ -137,7 +153,7 @@ function gameHtml() {
   }">放遊戲畫面</button>${askBtn('endGame', '結束', '確定結束', '', 'sm')}</div>`;
   if (needTeams())
     return `${h}<p class="banner info">這個遊戲要分隊才能玩</p><div class="acts"><button class="btn go" data-tab="setup">去分隊</button></div></section>`;
-  const idle = !app || !app.idle || app.idle();
+  const idle = idleNow(app);
   if (app && !idle) h += tvOffBanner();
   const set = settingsHtml(app);
   h += app ? app.host(curMode()) : '';
@@ -149,38 +165,67 @@ function gameHtml() {
   return `${h}${before ? '' : set}</section>`;
 }
 
-// 主持人也下場玩：「我」分頁底部的主持列，不用離開遊戲畫面就能走下一步和加分
-export function hostBar() {
+// 設定現在直接放在頁面上（還沒開始）。不在頁面上時才放進「更多」
+export const setOnPage = () => {
+  const app = curApp();
+  return !!app && idleNow(app) && (!!app.setupStays || !app.result());
+};
+
+// 主持人也下場玩：玩家畫面，加上還沒開始時的設定、一定要做的操作
+function playView() {
   const it = curItem();
-  if (!it || !hostPlays() || !myPid()) return '';
-  pickWinners();
-  const n = picked().length;
-  return `<div class="host-bar${S.barOpen ? ' open' : ''}"><div class="wrap">${
-    S.barOpen ? scorePanel() : ''
-  }<div class="host-row">${nextBtns(false)}<button class="btn sm" data-act="barScore" aria-expanded="${
-    S.barOpen
-  }">${S.barOpen ? `${ICON.down}收起` : n ? `加分 ${n}` : '加分'}</button><button class="btn sm" data-tab="game">主持</button></div></div></div>`;
+  const app = curApp();
+  let h = `<section class="play">${gameTitle(it)}`;
+  if (needTeams())
+    h +=
+      '<p class="banner info" style="margin-top:var(--space-sm)">這個遊戲要分隊才能玩</p><div class="acts"><button class="btn" data-tab="setup">去分隊</button></div>';
+  else {
+    if (app && !idleNow(app)) h += tvOffBanner();
+    h += appView(app);
+    if (setOnPage()) h += `<div class="game-set">${settingsBody(app)}</div>`;
+    if (app && app.must) h += app.must();
+  }
+  // 還沒開始先看設定，玩法說明收成一行；開始後就不放。實體遊戲沒有設定，說明直接放
+  if (!app) h += linesHtml(it);
+  else if (setOnPage() && !app.result())
+    h += `<div class="game-set"><button class="lib-head" data-act="linesToggle" aria-expanded="${S.linesOpen}"><b>玩法說明</b><span class="chev">${
+      ICON.up
+    }</span></button>${S.linesOpen ? linesHtml(it) : ''}</div>`;
+  return `${h}</section>${hostBar()}`;
 }
+
+// 主持列：直接加分、下一步、更多、問號。自己新增的實體遊戲沒有下一步，主要就是加分
+const hostBar = () =>
+  `<div class="host-bar"><div class="wrap"><b class="host-tag">主持人</b>${winRow()}<div class="host-row">${helpBtn()}${
+    curApp()
+      ? nextBtns(false)
+      : '<div class="next"><button class="btn go" data-act="sheet" data-id="more" data-d="score">加分</button></div>'
+  }<button class="btn more-btn" data-act="sheet" data-id="more">更多</button></div></div></div>`;
 
 export function hostGameView() {
   const c = cur();
   const it = curItem();
   const line = lineup();
   let h = '';
-  // 主持人也下場：最上面放一顆很顯眼的「你也要玩」
-  if (hostPlays() && (!myPid() || it))
-    h += `<button class="play-me" data-tab="me">${
-      myPid() ? avOf(myPid()) : ''
-    }<span><b>你也要玩</b><span class="small">${
-      myPid() ? `${esc(it ? it.name : '')}・到「我」操作` : '先選你的名字'
-    }</span></span><span class="go-ic">${ICON.play}</span></button>`;
+  if (it) S.avNew = false;
+  if (hostPlays()) {
+    const me = myPid();
+    if (!me)
+      h += `<section class="pick-me"><h2>你是誰？</h2>${
+        players().length
+          ? namesHtml()
+          : '<div class="acts"><button class="btn go" data-tab="setup">到設定加名單</button></div>'
+      }</section>`;
+    else if (it) return playView();
+    else if (S.avNew && !(player(me) || {}).av) return avView();
+  }
   if (it) h += gameHtml();
   h += castHtml();
 
   // 上面是這場要玩的，下面是遊戲庫（按「加入」才排進這場）
-  h += `<section><div class="head"><h2>這場的遊戲</h2>${
-    line.length ? `<span class="soft small">${line.length} 個</span>` : ''
-  }</div>`;
+  h += `<section><div class="head"><h2>這場的遊戲</h2><span class="soft small">${
+    line.length ? `${line.length} 個` : ''
+  }</span>${helpBtn()}</div>`;
   if (!line.length) h += '<p class="soft">還沒加遊戲，從遊戲庫按「加入」。</p>';
   h += `<ol class="lineup">${line
     .map((k, i) => {

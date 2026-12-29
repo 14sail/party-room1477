@@ -13,6 +13,7 @@ import {
   canPeek,
   capOnly,
   face,
+  hostPlays,
   info,
   members,
   myPid,
@@ -226,6 +227,10 @@ const helping = (m, s) =>
   line().includes(m.tu) &&
   !pressers().some((p) => sideOf(p.id) === m.tu);
 
+// 這支手機還能搶、能選，但還沒動：掀開、公布、換人之前要多問一次
+const unanswered = (m, s) =>
+  canBuzz(m, s) ? '你還沒搶，確定？' : canPick(m, s) && !((m.pick || {})[m.q] || {})[S.uid] && '你還沒選，確定？';
+
 const canPick = (m, s) => {
   if (s !== 'pick' || whyNot()) return false;
   if (m.rush) return holder(m).u === S.uid && !answers(m).length;
@@ -261,6 +266,13 @@ const names = (shots) => joinN(shots.map((x) => sideName(x.s)).filter(Boolean), 
 const css = ([x, y, size], up = 0) =>
   `translate(${(x * 100).toFixed(2)}%,${((y - up * 0.38) * 100).toFixed(2)}%) scale(${size.toFixed(3)})`;
 
+// 換位置時每個碗在哪。繞出最上排、最下排的弧線壓扁一點，才不會被電視上下的色條切到
+const spotsAt = (p, t) =>
+  where(p, t).map(([x, y, ...rest]) => {
+    const edge = Math.min(p.h - 1, Math.max(0, y));
+    return [x, edge + (y - edge) * 0.6, ...rest];
+  });
+
 // 亮黃金時那個碗掀多高（0–1）
 const liftAt = (t) => Math.max(0, Math.min(1, t / 350, (SHOW - 300 - t) / 500));
 
@@ -274,7 +286,7 @@ function board(m, s, { act = '', mine = null, near = null, peek = false } = {}) 
     return wrap(
       'bl-live',
       (s === 'show' ? `<div class="bl-spot" style="transform:${css([...p.spots[p.gold], 1])}">${GOLD}</div>` : '') +
-        where(p, t - SHOW)
+        spotsAt(p, t - SHOW)
           .map(
             (at, i) =>
               `<div class="bl-bowl${peek && i === p.gold ? ' peek' : ''}" style="transform:${css(
@@ -505,6 +517,48 @@ function setupHtml() {
   )}</div>`;
 }
 
+// 主持人的下一步
+function nextStep(m, s) {
+  const hold = unanswered(m, s);
+  const wait = (label, alt) => ({ act: 'blOpen', label, disabled: true, alt });
+  const give = { act: 'blGive', label: '公布', hold };
+  if (s === 'none') return { act: 'blStart', label: '開始' };
+  if (s === 'end') return m.lv < m.run.n ? { act: 'blLevel', label: '下一關' } : { act: 'blStart', label: '再玩一次' };
+  if (isLive(s)) return wait(s === 'mix' ? '換位置中' : '記住黃金');
+  if (s === 'lift' || s === 'miss') return wait('掀開中');
+  if (s !== 'wrong' && answers(m).length) return { act: 'blOpen', label: '掀開', hold };
+  const other = canNext(m) && { act: 'blNext', label: '換下一個', hold };
+  if (s === 'buzz') return canNext(m) ? wait('等人搶答', give) : give;
+  const gone = m.run.ans === 'turn' && !line().includes(m.tu); // 輪到的人被刪了
+  if (s === 'pick' && !gone) return wait('等人選', other || give);
+  // 猜錯、時間到、輪到的人不在。搶答從頭到尾沒有人搶就只能公布
+  return other && !(m.rush && s === 'late' && !Object.keys(buzzed(m)).length) ? { ...other, alt: give } : give;
+}
+
+// 問號第一行：還有人沒選，或這支手機自己要先做的
+function nextTip(m, s) {
+  const say = {
+    pre: '準備，看好黃金',
+    show: '記住黃金在哪',
+    mix: '盯住黃金，別眨眼',
+    lift: '看誰猜對',
+    miss: '看黃金在哪',
+  };
+  if (say[s]) return say[s];
+  if (hostPlays() && canBuzz(m, s)) return '看出來就按「搶答」';
+  if (s === 'buzz') return '等人搶答';
+  if (s !== 'pick') return '';
+  if (helping(m, s) && !answers(m).length) return '幫他選一個碗';
+  if (hostPlays() && unanswered(m, s)) return '先選一個碗';
+  const h = m.rush && holder(m);
+  const did = votes(m).map((v) => v.p);
+  const left = pressers().filter(
+    (p) => !did.includes(p.id) && (h ? h.p === p.id : m.run.ans === 'all' || sideOf(p.id) === m.tu),
+  );
+  if (!left.length || (h && answers(m).length)) return '';
+  return m.run.ans === 'all' || answers(m).length ? '等大家選好，再掀開' : h ? '等搶到的人選' : '等輪到的人選';
+}
+
 let html = ''; // 電視現在的內容：沒變就不重畫
 
 APPS.blink = {
@@ -524,20 +578,7 @@ APPS.blink = {
   next() {
     const m = st();
     const s = state(m);
-    const wait = (label, alt) => ({ act: 'blOpen', label, disabled: true, alt });
-    const give = { act: 'blGive', label: '公布' };
-    if (s === 'none') return { act: 'blStart', label: '開始' };
-    if (s === 'end')
-      return m.lv < m.run.n ? { act: 'blLevel', label: '下一關' } : { act: 'blStart', label: '再玩一次' };
-    if (isLive(s)) return wait(s === 'mix' ? '換位置中' : '記住黃金');
-    if (s === 'lift' || s === 'miss') return wait('掀開中');
-    if (s !== 'wrong' && answers(m).length) return { act: 'blOpen', label: '掀開' };
-    const other = canNext(m) && { act: 'blNext', label: '換下一個' };
-    if (s === 'buzz') return canNext(m) ? wait('等人搶答', give) : give;
-    const gone = m.run.ans === 'turn' && !line().includes(m.tu); // 輪到的人被刪了
-    if (s === 'pick' && !gone) return wait('等人選', other || give);
-    // 猜錯、時間到、輪到的人不在。搶答從頭到尾沒有人搶就只能公布
-    return other && !(m.rush && s === 'late' && !Object.keys(buzzed(m)).length) ? { ...other, alt: give } : give;
+    return { ...nextStep(m, s), tip: nextTip(m, s) };
   },
   idle() {
     return isIdle(st());
@@ -555,6 +596,9 @@ APPS.blink = {
       ...(t.length ? { t } : {}),
     };
   },
+  more() {
+    return isIdle(st()) ? '' : `<div class="acts">${askBtn('blStop', '這局不算', '確定不算')}</div>`;
+  },
   host() {
     const m = st();
     const s = state(m);
@@ -562,13 +606,16 @@ APPS.blink = {
     const peek = canPeek();
     return `<div class="bl" style="${since(m, s)}">${head(m, s)}${
       isLive(s) && info().tv && !peek ? tvOnly : say(m, s) + phoneBoard(m, s, peek)
-    }</div>${isIdle(m) ? '' : `<div class="acts">${askBtn('blStop', '這局不算', '確定不算')}</div>`}`;
+    }</div>${APPS.blink.more()}`;
   },
   phone() {
     const m = st();
     const s = state(m);
     const why = whyNot();
-    if (s === 'none') return `<p class="soft" style="margin-top:var(--space-md)">${esc(why || '等主持人開始。')}</p>`;
+    if (s === 'none')
+      return `<p class="soft" style="margin-top:var(--space-md)">${esc(
+        why || (hostPlays() ? '選好就按「開始」' : '等主持人開始。'),
+      )}</p>`;
     if (isLive(s) && info().tv) return `<div class="bl">${head(m, s)}${tvOnly}</div>`;
     const out = m.run.ans !== 'all' && outSides(m).includes(sideOf(myPid()));
     const note = ['pick', 'buzz'].includes(s) ? why || (out ? '這關不能再猜' : '') : '';
@@ -613,7 +660,7 @@ function paint() {
   if (!list.length || !isLive(state(m))) return;
   const p = plan(m);
   const t = sNow() - m.st;
-  const pos = where(p, t - SHOW);
+  const pos = spotsAt(p, t - SHOW);
   const up = liftAt(t);
   list.forEach((b) => {
     // 手指按著時不重畫，亮過的黃金要自己收掉，不然會留在原地騙人
@@ -684,7 +731,7 @@ whilePlaying('blink', 100, () => {
   });
   if (s !== seen) {
     seen = s;
-    if (S.tab === 'game' || S.tab === 'me') refresh();
+    if (S.tab === 'game') refresh();
   }
   if (isLive(s) && document.querySelector('.bl-live')) wake();
 });

@@ -91,6 +91,12 @@ module.exports = async (w) => {
   await g.host.act('pick', { id: 'p:p2' });
   await g.host.act('stpOpen');
   must((await onPicks(g.host)) === '阿寶', `先選好的人被蓋掉：${await onPicks(g.host)}`);
+  // 只加給別人不算加過；加的人裡有贏家才算（FE-25）
+  await g.host.act('scoreMany', { d: 50 });
+  await g.host.page.reload();
+  await w.tick(500);
+  await g.host.tap('[data-tab=game]');
+  must((await onPicks(g.host)) === '小安', `只加給阿寶，贏的小安應該還選著：${await onPicks(g.host)}`);
   await g.host.act('scoreMany', { d: 50 });
   await g.host.page.reload();
   await w.tick(500);

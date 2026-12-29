@@ -1,12 +1,10 @@
-// 玩家（和下場玩的主持人）的畫面：選名字、選形象、我的隊、遊戲。
+// 玩家的畫面：選名字、選形象、我的隊、遊戲。下場玩的主持人也用這幾塊（host.js、sheet.js）。
 import { esc } from '../shared/util.js';
 import { ICON } from '../shared/icons.js';
 import { S } from './state.js';
-import { hasTeams, info, members, myPid, nameOf, player, players, team, teamOf } from './data.js';
-import { AVS, CROWN, artOf, avOf, avPic, teamChip } from './look.js';
+import { info, members, myPid, player, players, team, teamOf } from './data.js';
+import { AVS, CROWN, artOf, avPic, teamChip } from './look.js';
 import { curApp, curItem, needTeams } from './catalog.js';
-import { hostBar } from './host.js';
-import { askBtn } from './render.js';
 
 export function pickView() {
   const list = players();
@@ -20,7 +18,7 @@ export function pickView() {
   return h;
 }
 
-const namesHtml = () =>
+export const namesHtml = () =>
   `<div class="names">${players()
     .map((p) => {
       const taken = p.by && p.by !== S.uid;
@@ -33,34 +31,6 @@ const namesHtml = () =>
       );
     })
     .join('')}</div>`;
-
-export function hostMeView() {
-  const me = myPid();
-  if (!me || S.nameOpen)
-    return `<h2>你是誰？</h2>${
-      players().length ? namesHtml() : '<p class="soft" style="margin-top:var(--space-sm)">先到設定加名單。</p>'
-    }${me ? '<div class="acts"><button class="btn" data-act="nameClose">取消</button></div>' : ''}`;
-  // 遊戲開著就不擋：開始只倒數 3 秒，來不及選
-  if (S.avOpen || (!(player(me) || {}).av && !S.avSkip && !curItem())) return avView();
-  const t = team(teamOf(me));
-  // 正在玩：遊戲放最上面，自己的卡片和隊伍往下放；底部是主持列
-  const playing = !!curItem();
-  let h =
-    `<section><div class="card me-card">${avOf(me) || ''}<div style="min-width:0"><b>${esc(nameOf(me))}</b>${
-      t ? `<span class="soft small">${esc(t.n)}</span>` : ''
-    }</div></div>` +
-    `<div class="acts"><button class="btn sm" data-act="avOpen">${
-      (player(me) || {}).av ? '換形象' : '選形象'
-    }</button><button class="btn sm" data-act="nameOpen">換名字</button>${askBtn(
-      'quitPlay',
-      '不玩了',
-      '確定不玩',
-      '',
-      'sm',
-    )}</div></section>`;
-  if (hasTeams() && t) h += myTeamHtml(me);
-  return playing ? `<section>${playerGameView()}</section>${h}${hostBar()}` : h;
-}
 
 export function avView() {
   const me = myPid();
@@ -110,15 +80,22 @@ export function myTeamHtml(me) {
     .join('')}</ol></section>`;
 }
 
+export const gameTitle = (it) =>
+  `<div class="game-title">${artOf(it)}<h2 style="font-size:var(--text-xl)">${esc(it.name)}</h2></div>${
+    it.sizes ? `<p class="soft small" style="margin-top:4px">${esc(it.sizes)}</p>` : ''
+  }`;
+export const appView = (app) => (app && app.phone ? app.phone() : app && app.watch ? app.watch() : '');
+export const linesHtml = (it) =>
+  it.lines.length
+    ? `<ol style="margin-top:var(--space-md)">${it.lines.map((l) => `<li class="item">${esc(l)}</li>`).join('')}</ol>`
+    : '';
+
 export function playerGameView() {
   const it = curItem();
   if (!it) return '<h2>還沒開始</h2><p class="soft" style="margin-top:var(--space-sm)">等主持人開遊戲。</p>';
-  const app = curApp();
-  return `<div class="game-title">${artOf(it)}<h2 style="font-size:var(--text-xl)">${esc(it.name)}</h2></div>${
-    it.sizes ? `<p class="soft small" style="margin-top:4px">${esc(it.sizes)}</p>` : ''
-  }${needTeams() ? '<p class="banner info" style="margin-top:var(--space-sm)">這個遊戲要分隊才能玩</p>' : app && app.phone ? app.phone() : app && app.watch ? app.watch() : ''}${
-    it.lines.length
-      ? `<ol style="margin-top:var(--space-md)">${it.lines.map((l) => `<li class="item">${esc(l)}</li>`).join('')}</ol>`
-      : ''
-  }`;
+  return `${gameTitle(it)}${
+    needTeams()
+      ? '<p class="banner info" style="margin-top:var(--space-sm)">這個遊戲要分隊才能玩</p>'
+      : appView(curApp())
+  }${linesHtml(it)}`;
 }

@@ -8,15 +8,6 @@
 .invite-card .url{ overflow-wrap:anywhere; -webkit-user-select:all; user-select:all; text-align:center; }
 .invite-card .acts{ justify-content:center; }
 .sound.off .wave,.sound:not(.off) .mute{ display:none; }
-.tab.mine{ color:var(--color-accent-2); }
-.tab.mine[aria-current]{ border-bottom-color:var(--color-accent-2); }
-.tab .px{ --px:20px; margin-right:4px; }
-/* 主持人自己也要玩：遊戲分頁最上面的大按鈕 */
-.play-me{ display:flex; align-items:center; gap:var(--space-md); width:100%; min-height:72px; margin-bottom:var(--space-lg); padding:var(--space-sm) var(--space-md); border:0; border-radius:var(--radius); background:var(--color-accent-2); color:var(--color-accent-ink); text-align:left; cursor:pointer; font:inherit; }
-.play-me .px{ --px:48px; }
-.play-me b{ display:block; font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); }
-.play-me .go-ic{ margin-left:auto; flex:none; }
-.play-me:focus-visible{ outline:3px solid var(--color-ink); outline-offset:3px; }
 /* 遊戲庫標題列：點一下展開／收起 */
 .lib-head{ display:flex; align-items:center; gap:var(--space-sm); width:100%; min-height:48px; padding:0; background:transparent; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .lib-head h2{ margin:0; }
@@ -49,6 +40,7 @@ section + section, #app > * + section{ margin-top:var(--space-xl); }
 /* 選名字 */
 .names{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-sm); margin-top:var(--space-md); }
 .names .btn{ min-height:64px; white-space:normal; overflow-wrap:anywhere; font-family:var(--font-head); font-weight:900; font-size:var(--text-lg); }
+.names .btn[aria-pressed=true] small{ color:inherit; }
 .names .btn small{ display:block; font-family:var(--font-body); font-size:var(--text-sm); font-weight:700; color:var(--color-muted); }
 /* 像素形象：圖是 4 欄 x 7 列、每格 16px，前 4 列是走路 */
 .px{ --px:32px; display:inline-block; flex:none; width:var(--px); height:var(--px); background-repeat:no-repeat; background-size:calc(var(--px) * 4) calc(var(--px) * 7); background-position:0 0; image-rendering:pixelated; vertical-align:middle; }
@@ -101,9 +93,12 @@ button.line{ cursor:pointer; }
 .ord{ display:flex; gap:var(--space-xs); }
 .ord .btn{ min-width:44px; padding:0; }
 .gm{ margin-inline:calc(-1 * var(--space-md)); padding:var(--space-sm) var(--space-md) var(--space-md); border-block:var(--bar) solid var(--color-accent); background:var(--color-paper-2); }
-#app > .play-me + .gm{ margin-top:0; }
 .gm:first-child{ margin-top:calc(-1 * var(--space-lg)); border-top:0; }
-.gm > h2{ font-size:var(--text-xl); }
+/* 遊戲名旁邊的「?」 */
+.gm-name{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); }
+.gm-name h2{ font-size:var(--text-xl); }
+.help-btn{ flex:none; width:44px; min-width:44px; min-height:44px; padding:0; border-radius:50%; font-family:var(--font-head); font-weight:900; font-size:var(--text-lg); }
+.head .help-btn{ align-self:center; margin-left:auto; }
 /* 次要的按鈕：不框起來，才不會跟下一步搶 */
 .gm-tools{ display:flex; flex-wrap:wrap; gap:0 var(--space-xs); margin-inline:-8px; }
 .gm-tools .btn{ min-height:44px; padding-inline:8px; border-color:transparent; color:var(--color-ink-2); font-size:var(--text-sm); }
@@ -138,30 +133,78 @@ button.line{ cursor:pointer; }
 .game-set{ margin-top:var(--space-md); border-top:1px solid var(--color-rule); }
 .game-set .sub{ margin-top:var(--space-md); }
 .game-set .lib-head .soft{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* 主持人也下場玩：底部主持列 */
-.host-bar{ position:fixed; z-index:var(--z-stick); left:0; right:0; bottom:0; padding:var(--space-xs) 0 calc(var(--space-xs) + env(safe-area-inset-bottom)); background:var(--color-paper-2); border-top:var(--bar) solid var(--color-accent); }
-.host-bar.open{ box-shadow:0 -8px 32px var(--color-shade); }
-/* 只有名單和分數會捲，「收起」一直看得到 */
-.host-bar.open .score-panel{ max-height:calc(82vh - 80px); overflow-y:auto; overscroll-behavior:contain; }
-/* 手機遊戲打字作答時先讓開，不擋輸入框 */
-body:has(#app > section input:focus) .host-bar{ display:none; }
-.host-row{ display:flex; align-items:center; justify-content:flex-end; gap:var(--space-xs); }
+/* 主持的動作用的藍色（比電視色條亮一點，黑字才看得清楚） */
+.host-bar,.sheet{ --color-host:oklch(70% 0.16 262); }
+/* 主持人也下場玩：底部主持列。藍色＝主持的動作，橘色只留給玩家的動作。--bar-h 是它佔的高度，頁面底部和提示照它讓開 */
+body.has-bar{ --bar-h:calc(68px + env(safe-area-inset-bottom)); }
+body.has-bar:has(.win-row){ --bar-h:calc(120px + env(safe-area-inset-bottom)); }
+.host-bar{ position:fixed; z-index:var(--z-stick); left:0; right:0; bottom:0; padding:var(--space-xs) 0 calc(var(--space-xs) + env(safe-area-inset-bottom)); background:color-mix(in oklab,var(--color-host) 22%,var(--color-paper)); border-top:4px solid var(--color-host); }
+.host-bar .wrap{ position:relative; }
+/* 「主持人」像資料夾的標籤，貼在藍線上面，不多佔一排 */
+.host-tag{ position:absolute; bottom:calc(100% + var(--space-xs)); left:max(var(--space-md),env(safe-area-inset-left)); padding:0 var(--space-xs); border-radius:var(--radius) var(--radius) 0 0; background:var(--color-host); color:var(--color-accent-ink); font-size:var(--text-sm); line-height:22px; pointer-events:none; }
+.host-row,.win-row{ display:flex; align-items:center; gap:var(--space-xs); }
 .host-row .next{ flex:1; margin:0; min-width:0; }
-.host-row .btn{ min-height:48px; padding-inline:var(--space-sm); }
+.host-row .btn{ min-height:48px; padding:4px var(--space-sm); }
+.host-row .help-btn{ width:48px; padding:0; border-radius:var(--radius); }
 .host-row .next .btn{ padding-inline:4px; }
-.host-bar.open .host-row{ margin-top:var(--space-sm); }
-body.has-bar #app{ padding-block:var(--space-sm) calc(120px + env(safe-area-inset-bottom)); }
+.host-row .next .go{ background:var(--color-host); color:var(--color-accent-ink); box-shadow:none; }
+/* 還不能按的時候，字是現在的狀態（念題中、等人選），要看得清楚 */
+.host-row .next .go:disabled{ background:transparent; border:2px dashed var(--color-host); color:var(--color-ink-2); opacity:1; }
+.host-row .next .btn.warn{ background:var(--color-paper); border-color:var(--color-error); color:var(--color-error); }
+.more-btn{ flex:none; margin-left:auto; }
+.old-paid{ display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm); margin-bottom:var(--space-sm); }
+.win-row{ margin-bottom:var(--space-xs); }
+.win-who{ flex:1; display:flex; align-items:center; gap:.35em; min-width:0; white-space:nowrap; font-weight:700; }
+.win-who b{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.win-row .btn{ flex:none; }
+.win-row.paid .win-who{ color:var(--color-accent-2); }
+.win-row.paid .btn:not(.warn){ border-color:transparent; text-decoration:underline; text-underline-offset:4px; }
+.win-row .plus{ border-color:var(--color-accent-2); color:var(--color-accent-2); }
+/* 手機遊戲打字作答時先讓開，不擋輸入框 */
+body:has(#app .play form :is(input,textarea):focus) .host-bar{ display:none; }
+.play :is(input,select){ scroll-margin-bottom:calc(var(--bar-h) + 40px); }
+/* 從底部拉上來的面板：更多、我、怎麼主持。打開時後面的頁面不跟著捲 */
+html:has(.sheet){ overflow:hidden; }
+.sheet{ position:fixed; z-index:calc(var(--z-stick) + 1); inset:0; display:flex; flex-direction:column; justify-content:flex-end; }
+.sheet-bg{ position:absolute; inset:0; touch-action:none; background:color-mix(in oklab,var(--color-shade) 75%,transparent); }
+.sheet-panel{ position:relative; display:flex; flex-direction:column; width:100%; max-width:720px; max-height:85vh; max-height:85dvh; margin-inline:auto; background:var(--color-paper-2); border-top:4px solid var(--color-host); box-shadow:0 -8px 32px var(--color-shade); }
+.sheet-panel:focus{ outline:0; }
+.sheet-head{ display:flex; align-items:center; justify-content:space-between; padding:var(--space-xs) var(--space-md); }
+.sheet-x{ min-width:44px; min-height:44px; padding:0; }
+.sheet-body{ flex:0 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom)); }
+.sheet-body :is(input,textarea){ scroll-margin-block:var(--space-lg); }
+.sheet-body section{ margin-top:var(--space-lg); }
+.sec{ border-top:1px solid var(--color-rule); }
+.sec .lib-head .soft{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sec-body{ padding-bottom:var(--space-md); }
+.sec-end{ padding-top:var(--space-md); }
+.help-now{ padding:var(--space-sm) 0; font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); color:var(--color-accent-2); }
+.help-steps li{ display:flex; gap:var(--space-sm); min-height:44px; align-items:center; border-top:1px solid var(--color-rule); font-size:var(--text-lg); }
+.help-steps b{ color:var(--color-muted); }
+/* 頁首自己的名字：點了打開「我」 */
+.me-btn{ position:relative; z-index:1; display:inline-flex; align-items:center; padding:0; background:transparent; border:0; color:var(--color-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.me-btn::after{ content:''; position:absolute; inset:-12px -8px; }
+.me-btn:active{ color:var(--color-accent-2); }
+body.has-bar #app{ padding-block:var(--space-sm) calc(var(--bar-h) + 40px); }
 /* 主持人的頁首（有「邀請」）縮小，把高度留給遊戲；每個分頁都一樣高，換分頁才不會跳 */
 .mast:has(.invite:not([hidden])) .wrap{ padding-block:var(--space-xs); }
 .mast:has(.invite:not([hidden])) h1{ font-size:var(--text-lg); line-height:1.3; }
 .mast:has(.invite:not([hidden])) .me{ margin-top:0; }
 body.has-bar .game-title .art{ height:36px; }
-body:is(.has-bar,:has(.next.big)) .toast{ bottom:calc(112px + env(safe-area-inset-bottom)); }
+body:has(.next.big) .toast{ bottom:calc(168px + env(safe-area-inset-bottom)); }
+body.has-bar .toast{ bottom:calc(var(--bar-h) + 32px); }
 @media (max-height:480px){
-  body.has-bar .mast,body.has-bar .game-title{ display:none; }
-  .host-bar .score-panel{ grid-template:auto auto 1fr / repeat(2,minmax(0,1fr)); }
-  .host-bar .score-panel > *{ grid-column:2; }
-  .host-bar .score-panel .picks{ grid-column:1; grid-row:1 / 4; align-content:start; }
+  /* 只藏標題：自己的名字和聲音放到分頁那一排的右邊，不多佔高度 */
+  body.has-bar :is(.game-title,.mast h1,.mast .bars,.mast .invite){ display:none; }
+  body.has-bar .mast{ position:fixed; z-index:calc(var(--z-stick) + 1); top:0; right:0; width:45%; padding:0; background:none; }
+  body.has-bar .mast::after{ content:none; }
+  body.has-bar .mast:has(.invite) .wrap{ min-height:52px; justify-content:flex-end; padding-block:0; padding-left:0; }
+  body.has-bar .mast .me{ padding-block:12px; padding-inline:8px; overflow:hidden; white-space:nowrap; }
+  body.has-bar .tabs .wrap{ width:55%; margin-left:0; padding-right:0; }
+  body.has-bar,body.has-bar:has(.win-row){ --bar-h:calc(68px + env(safe-area-inset-bottom)); }
+  .host-bar .wrap{ display:flex; align-items:center; gap:var(--space-xs); }
+  .host-row{ flex:1; }
+  .win-row{ flex:0 1 auto; min-width:0; max-width:50%; margin:0; }
   .next.big .btn{ min-height:56px; }
 }
 body.casting::after{ content:''; position:fixed; inset:0; z-index:calc(var(--z-toast) + 2); border:6px solid var(--color-crt-b); pointer-events:none; }

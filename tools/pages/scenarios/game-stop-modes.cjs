@@ -1,5 +1,5 @@
 // 按停！：不分隊、分隊、只讓小隊長、主持人＋玩家、沒電視、沒分到隊的人
-const { startGame, endGame } = require('../room-setup.cjs');
+const { startGame, endGame, more, shut } = require('../room-setup.cjs');
 
 const picked = (d) =>
   d.page.evaluate(() =>
@@ -106,7 +106,7 @@ module.exports = async (w) => {
   same(await picked(g.host), 't:t1', '小隊長預選');
   await w.snap('只讓小隊長');
 
-  // 主持人＋玩家：整局都在「我」那一頁
+  // 主持人＋玩家：整局都在同一頁
   g = await again({}, { solo: true, plays: true });
   await g.host.act('stpStart');
   if (!(await g.host.page.locator('.host-bar [data-act=stpOpen]:disabled').count())) throw new Error('倒數中不能揭曉');
@@ -114,12 +114,12 @@ module.exports = async (w) => {
   await g.host.act('stpHit');
   await w.snap('主持人按了');
   await g.host.act('stpOpen');
-  await g.host.act('barScore');
+  await more(g.host, 'score');
   same(await picked(g.host), 'p:p3', '主持人自己贏');
-  await g.host.act('barScore');
+  await shut(g.host);
   await g.host.act('stpStart');
   await w.tick(4000);
-  await g.host.act('stpOpen');
+  await g.host.sure('stpOpen'); // 自己還沒按，要按兩下
   await g.host.sees('沒有人按');
 
   // 沒電視

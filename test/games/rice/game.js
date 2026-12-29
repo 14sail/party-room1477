@@ -8,6 +8,7 @@ import {
   Sfx,
   askBtn,
   calm,
+  hostPlays,
   myPid,
   player,
   players,
@@ -53,6 +54,29 @@ const forget = () =>
     delete wait[id];
   });
 
+// 這一格填了沒（剛打、還沒存好的也算）
+const filled = (k, id) => (wait[k + id] === undefined ? num(st(), k, id) !== null : wait[k + id] !== '');
+
+// 題目和秤到的克數，一欄一格
+function inputs(r) {
+  const cs = cols();
+  const inp = (k, c) => {
+    const dk = `rc${k}${c.id}`;
+    if (wait[k + c.id] === undefined) S.drafts[dk] = String(num(r, k, c.id) ?? '');
+    return `<label class="fld"><span class="small">${esc(c.n)}${LABEL[k]}</span><input data-draft="${esc(
+      dk,
+    )}" data-app="rice" data-k="${k}" data-t="${esc(
+      c.id,
+    )}" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="克"></label>`;
+  };
+  return (
+    `<p class="sub">題目</p><div class="grid2">${cs.map((c) => inp('q', c)).join('')}</div>` +
+    `<p class="sub">秤到</p><div class="grid2">${cs.map((c) => inp('m', c)).join('')}</div>`
+  );
+}
+const clearBtn = (r) =>
+  hasNums(r) && !r.open ? `<div class="acts">${askBtn('rcClear', '清空', '確定清空')}</div>` : '';
+
 let shown = '';
 let colKey = '';
 let doneTimer;
@@ -65,16 +89,35 @@ APPS.rice = {
     return r.open ? done(r) : !hasNums(r);
   },
   next() {
+    const cs = cols();
     return st().open
-      ? { act: 'rcNew', label: '再一局', disabled: !done(st()), alt: { act: 'rcHide', label: '收起結果' } }
-      : { act: 'rcOpen', label: '公布' };
+      ? {
+          act: 'rcNew',
+          label: '再一局',
+          disabled: !done(st()),
+          tip: done(st()) ? '' : '看誰最接近',
+          alt: { act: 'rcHide', label: '收起結果' },
+        }
+      : {
+          act: 'rcOpen',
+          label: '公布',
+          tip:
+            cs.length < 2
+              ? '先選誰要比'
+              : cs.every((c) => filled('q', c.id) && filled('m', c.id))
+                ? ''
+                : '先填要裝和秤到',
+        };
   },
   result() {
     const r = st();
     if (!done(r)) return null;
     const ids = winners(r).map((c) => c.id);
     if (!ids.length) return null;
-    return { key: `${r.open}:${ids}`, ...(teamPlay() ? { t: ids } : { p: ids }) };
+    // 收起來再公布、數字沒變就是同一個結果；「再一局」會換 n，剛好同樣數字也算新的
+    const round = `rice:${r.n || 0}:${teamPlay() ? 't' : 'p'}:`;
+    const nums = cols().map((c) => [c.id, num(r, 'q', c.id), num(r, 'm', c.id)].join('-'));
+    return { key: round + nums, round, ...(teamPlay() ? { t: ids } : { p: ids }) };
   },
   setup() {
     if (teamPlay()) return '';
@@ -88,32 +131,25 @@ APPS.rice = {
       )
       .join('')}</div>`;
   },
+  more: () => clearBtn(st()),
+  must() {
+    const r = st();
+    return r.open || cols().length < 2 ? '' : `<p class="soft rc-say">填好按「公布」</p>${inputs(r)}`;
+  },
   host() {
     const r = st();
-    const cs = cols();
-    if (cs.length < 2)
+    if (cols().length < 2)
       return `<p class="banner info" style="margin-top:var(--space-md)">在設定挑 2 到 ${MAX} 個人比</p>`;
-    const inp = (k, c) => {
-      const dk = `rc${k}${c.id}`;
-      if (wait[k + c.id] === undefined) S.drafts[dk] = String(num(r, k, c.id) ?? '');
-      return `<label class="fld"><span class="small">${esc(c.n)}${LABEL[k]}</span><input data-draft="${esc(
-        dk,
-      )}" data-app="rice" data-k="${k}" data-t="${esc(
-        c.id,
-      )}" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="克"></label>`;
-    };
-    return (
-      (done(r) ? APPS.rice.watch() : '') +
-      `<p class="sub">題目</p><div class="grid2">${cs.map((c) => inp('q', c)).join('')}</div>` +
-      `<p class="sub">秤到</p><div class="grid2">${cs.map((c) => inp('m', c)).join('')}</div>${
-        hasNums(r) && !r.open ? `<div class="acts">${askBtn('rcClear', '清空', '確定清空')}</div>` : ''
-      }`
-    );
+    return (done(r) ? APPS.rice.watch() : '') + inputs(r) + clearBtn(r);
   },
   watch() {
     const r = st();
     const cs = cols();
-    if (cs.length < 2) return '<p class="soft" style="margin-top:var(--space-md)">等主持人挑人比。</p>';
+    if (cs.length < 2)
+      return `<p class="soft" style="margin-top:var(--space-md)">${
+        hostPlays() ? `下面挑 2 到 ${MAX} 個人比` : '等主持人挑人比。'
+      }</p>`;
+    if (hostPlays() && !r.open) return ''; // 填數字的格子就在下面，不用再列一次
     const mine = sideOf(myPid());
     const win = done(r) ? winners(r).map((c) => c.id) : [];
     const gram = (k, id) => (num(r, k, id) === null ? '？' : `${num(r, k, id)} 克`);
@@ -224,14 +260,9 @@ async function saveNum(k, id) {
   return true;
 }
 
-// 數字要改就得回到「遊戲」分頁
-const toInputs = () => {
-  S.tab = 'game';
-  scrollTo(0, 0);
-};
 const reset = (more) => {
   forget();
-  return write({ 'play/rice/q': null, 'play/rice/m': null, 'play/rice/open': null, ...more });
+  return write({ 'play/rice/q': null, 'play/rice/m': null, 'play/rice/open': null, 'play/rice/n': sNow(), ...more });
 };
 
 APP_ACT.rcOpen = async () => {
@@ -249,10 +280,10 @@ APP_ACT.rcOpen = async () => {
   return write({ 'play/rice/open': sNow() });
 };
 APP_ACT.rcHide = async () => {
-  if (await write({ 'play/rice/open': null })) toInputs();
+  if (await write({ 'play/rice/open': null })) scrollTo(0, 0); // 回到填數字的地方
 };
 APP_ACT.rcNew = async () => {
-  if (await reset()) toInputs();
+  if (await reset()) scrollTo(0, 0);
 };
 // 換人比就是新的一局
 APP_ACT.rcPick = (d) => {

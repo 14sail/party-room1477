@@ -1,5 +1,5 @@
 // 瓶步青雲：不分隊、分隊輪流推、主持人下場、沒電視、沒分到隊的人
-const { startGame } = require('../room-setup.cjs');
+const { startGame, more } = require('../room-setup.cjs');
 const picked = (d) =>
   d.page.locator('[data-act=pick][aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.id).join());
 const want = (got, ok, what) => {
@@ -98,7 +98,7 @@ module.exports = async (w) => {
     await g.host.sees('輪到你推');
     await next(g.host);
     await w.tick(3000);
-    await g.host.act('barScore');
+    await more(g.host, 'score');
     want(await picked(g.host), 'p:p3', '主持列預選');
     await g.host.act('scoreMany', { d: 50 });
     await own(g.ann);

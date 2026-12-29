@@ -1,15 +1,16 @@
 // 分頁、整頁重畫；打字中或手指還按著時先不重畫。
-import { $app, $invite, $me, $nav, $sound, $tabs, $title } from './page.js';
+import { $app, $focus, $invite, $me, $nav, $sound, $tabs, $title } from './page.js';
 import { S } from './state.js';
-import { esc } from '../shared/util.js';
+import { $, esc } from '../shared/util.js';
 import { fc, hostPlays, info, isHost, myPid, nameOf, player, players, role, team, teamOf } from './data.js';
 import { avOf } from './look.js';
 import { curItem } from './catalog.js';
-import { avView, hostMeView, pickView, playerGameView } from './me.js';
+import { avView, pickView, playerGameView } from './me.js';
 import { boardView } from './board.js';
 import { hostGameView } from './host.js';
 import { inviteCard, setupView } from './setup.js';
 import { giftView } from './gift.js';
+import { moveSheet, sheetHtml } from './sheet.js';
 
 let pressed = false;
 let dirty = false;
@@ -62,12 +63,9 @@ function tabsFor() {
   if (r === 'host')
     return [
       ['score', '計分榜'],
-      ['game', '遊戲'],
+      ['game', '遊戲', hostPlays() && !!curItem()],
       ['setup', '設定'],
-    ].concat(
-      info().gift ? [['gift', '禮物']] : [],
-      hostPlays() ? [['me', `${myPid() ? avOf(myPid()) : ''}我`, !!curItem()]] : [],
-    );
+    ].concat(info().gift ? [['gift', '禮物']] : []);
   if (r === 'player' && myPid())
     return [
       ['score', '計分榜'],
@@ -83,11 +81,11 @@ export function render() {
   if (tabs.length && !tabs.some((t) => t[0] === S.tab)) S.tab = tabs[0][0];
   $nav.hidden = !tabs.length;
   const a = document.activeElement;
-  const k = a && a.tagName === 'BUTTON' && ($app.contains(a) || $tabs.contains(a)) ? keyOf(a) : '';
+  const k = a && a.tagName === 'BUTTON' && ($app.contains(a) || $tabs.contains(a) || $me.contains(a)) ? keyOf(a) : '';
   $tabs.innerHTML = tabs
     .map(
       ([t, label, dot]) =>
-        `<button class="tab${t === 'me' ? ' mine' : ''}" data-tab="${t}"${t === S.tab ? ' aria-current="page"' : ''}>${
+        `<button class="tab" data-tab="${t}"${t === S.tab ? ' aria-current="page"' : ''}>${
           label
         }${dot && t !== S.tab ? '<span class="dot" aria-label="進行中"></span>' : ''}</button>`,
     )
@@ -97,7 +95,9 @@ export function render() {
   const me = myPid();
   $me.innerHTML =
     role() === 'host'
-      ? `主持人${me ? `・${avOf(me)}${esc(nameOf(me))}` : ''}`
+      ? `主持人${
+          me ? `・<button class="me-btn" data-act="sheet" data-id="me">${avOf(me)}${esc(nameOf(me))}</button>` : ''
+        }`
       : role() === 'player' && me
         ? avOf(me) + esc(nameOf(me)) + (teamOf(me) ? `・${esc(team(teamOf(me)).n)}` : '')
         : '';
@@ -106,8 +106,9 @@ export function render() {
   $sound.hidden = !(role() === 'host' && !info().tv);
   $sound.classList.toggle('off', !S.hostSound);
   $sound.setAttribute('aria-pressed', S.hostSound);
-  const panel = $app.querySelector('.host-bar .score-panel');
-  const top = panel ? panel.scrollTop : 0;
+  const sheet = $app.querySelector('.sheet');
+  const was = sheet && sheet.querySelector('.sheet-body');
+  const top = was ? was.scrollTop : 0;
   $app.innerHTML =
     (S.everOnline && !S.online ? '<p class="banner">連不上，先不能改</p>' : '') +
     (S.room && info().open === false ? '<p class="banner info">這場已經結束了</p>' : '') +
@@ -116,18 +117,35 @@ export function render() {
     (S.inviteOpen || (S.tab === 'score' && !players().some((p) => p.by && p.id !== myPid())))
       ? inviteCard(S.inviteOpen)
       : '') +
-    view();
+    view() +
+    sheetHtml();
   document.querySelectorAll('#app [data-draft]').forEach((el) => {
     const v = S.drafts[el.dataset.draft];
     if (v !== undefined) el.value = v;
   });
+  // 面板開著時，後面的頁首、分頁、頁面、主持列都不能碰
+  const open = $app.querySelector('.sheet');
+  [$title.closest('header'), $nav, ...$app.children].forEach((el) => {
+    el.inert = !!open && el !== open;
+  });
   if (k) {
-    const el = [...document.querySelectorAll('#tabs button,#app button')].find((b) => keyOf(b) === k);
+    let el = [...document.querySelectorAll('#me button,#tabs button,#app button')].find((b) => keyOf(b) === k);
+    // 加完分、復原完，原本那顆不見了：接到復原或下一步
+    if (!el && !open && a.closest('.win-row,.sheet'))
+      el =
+        $app.querySelector('.win-row [data-act=undoWin]') || $app.querySelector('.host-row .next .go:not(:disabled)');
     if (el) el.focus({ preventScroll: true });
   }
-  // 主持列的加分名單可以捲：點一個名字會重畫，要停在原來的位置
-  const again = $app.querySelector('.host-bar .score-panel');
-  if (again) again.scrollTop = top;
+  if (open && $focus.hidden && !open.contains(document.activeElement)) $('sheet').focus({ preventScroll: true });
+  // 面板可以捲：點一個名字會重畫，要停在原來的位置
+  const now = $app.querySelector('.sheet-body');
+  if (was && now && was.dataset.k === now.dataset.k) now.scrollTop = top;
+  moveSheet($app, sheet);
+  const acts = [...$app.querySelectorAll('.next .btn')].map((b) => b.dataset.act);
+  if (acts.length && acts.join() !== S.goKey) {
+    S.goKey = acts.join();
+    S.goAt = Date.now();
+  }
   document.body.classList.toggle('has-bar', !!$app.querySelector('.host-bar'));
   document.body.classList.toggle('casting', role() === 'host' && !!fc());
 }
@@ -149,7 +167,6 @@ function view() {
   if (r === 'tv') return '';
   if (r === 'player' && !myPid()) return pickView();
   if (r === 'player' && myPid() && (S.avOpen || (!(player(myPid()) || {}).av && !S.avSkip))) return avView();
-  if (S.tab === 'me' && r === 'host') return hostMeView();
   if (S.tab === 'game') return r === 'host' ? hostGameView() : playerGameView();
   if (S.tab === 'setup' && r === 'host') return setupView();
   if (S.tab === 'gift') return giftView();

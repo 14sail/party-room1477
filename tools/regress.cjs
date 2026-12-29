@@ -161,6 +161,12 @@ for(const f of ALL.filter(f => !/(^|\/)(game\.html|qrcode-lib\.js)$/.test(f))){
   ok('遊戲登記 ' + ids.length + ' 個');
 }
 
+// ---- FE-25 主持人按「?」看的步驟：每個遊戲都要有，3 到 4 行、每行 12 個字內 ----
+async function checkHelp(f){
+  const { help } = (await import(require('url').pathToFileURL(path.join(ROOT, f)))).default;
+  if(!Array.isArray(help) || help.length < 3 || help.length > 4) return bad('FE-25', f + ' 的 help 要有 3 到 4 行（主持人按「?」看的步驟）');
+  for(const l of help) if([...l].length > 12) bad('FE-25', f + ' 的 help「' + l + '」超過 12 個字');
+}
 // ---- FE-10／FE-12 我畫我猜：抽題與判答（直接執行真正的程式） ----
 async function checkDg(f){
   globalThis.location ??= {pathname: '/'}; globalThis.document ??= {addEventListener(){}};   // shared/util.js 載入時會用到
@@ -182,6 +188,9 @@ async function checkDg(f){
 }
 
 (async () => {
+  const infos = walk('test/games').filter(f => f.endsWith('/info.js'));
+  for(const f of infos) await checkHelp(f).catch(e => bad('FE-25', f + ' 讀不到：' + e.message));
+  ok('主持步驟 ' + infos.length + ' 個遊戲');
   for(const f of ['test/games/dg/quiz.js', 'games/dg/quiz.js'].filter(has)) await checkDg(f).catch(e => bad('FE-10', f + ' 跑不起來：' + e.message));
   console.log('\n' + (fail ? '✗ ' + fail + ' 項失敗' : '✓ 沒有失敗') + (warn ? '，' + warn + ' 項要看過' : '') + '。手動回歸見 ISSUES.md。');
   process.exit(fail ? 1 : 0);

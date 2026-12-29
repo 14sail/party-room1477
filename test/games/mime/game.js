@@ -160,8 +160,36 @@ function screenAsk(m) {
               )}</button>`,
           )
           .join('')}</div>`
-      : '<p class="soft">還沒有人進房間。</p>'
+      : '<p class="soft">要再一支手機進來</p>'
   }</div>`;
+}
+
+// 點名字換誰上場
+const picksHtml = (m) =>
+  `<div class="picks">${order()
+    .map((id) => {
+      const x = teamPlay() ? team(id) : null;
+      return `<button class="btn${x ? ` tc${x.o}` : ''}" data-act="mmTeam" data-key="${esc(id)}" aria-pressed="${
+        tm(m) === id
+      }">${x ? shape(x.o) : ''}${esc(sideName(id))} ${got(m, rnd(m), id) ?? ''}</button>`;
+    })
+    .join('')}</div>`;
+
+// 少用的按鈕
+function actsHtml(m) {
+  const r = rnd(m);
+  let h = '<div class="acts">';
+  if (busy(m)) h += askBtn('mmEnd', '提早結束', '確定結束', '', 'sm');
+  else {
+    if (state(m) === 'end' || got(m, r, tm(m)) !== undefined)
+      h += askBtn('mmRedo', teamPlay() ? '這隊重來' : '這個人重來', '確定重來', '', 'sm');
+    h += `<button class="btn sm" data-act="mmRound" data-d="-1"${r <= 1 ? ' disabled' : ''}>上一回合</button>`;
+    if (APPS.mime.next().act !== 'mmRound')
+      h += '<button class="btn sm" data-act="mmRound" data-d="1">下一回合</button>';
+    h += askBtn('mmReset', '全部重來', '確定全部重來', '', 'sm');
+  }
+  if (!info().tv) h += `<button class="btn sm" data-act="mmSwap" aria-pressed="${pick === 'swap'}">換手機</button>`;
+  return `${h}</div>`;
 }
 
 const timeText = (m) => ({ cd: '準備', run: clock(left(m)), end: '時間到' })[state(m)];
@@ -191,13 +219,34 @@ APPS.mime = {
     if (!order().length) return null;
     if (busy(m)) {
       const disabled = s === 'cd';
-      return { act: 'mmRight', label: '答對', disabled, alt: { act: 'mmPass', label: 'Pass', disabled } };
+      return {
+        act: 'mmRight',
+        label: '答對',
+        disabled,
+        tip: disabled ? '準備，倒數中' : '猜對就按「答對」',
+        alt: { act: 'mmPass', label: 'Pass', disabled },
+      };
     }
     const disabled = justEnded(m);
+    const tip = disabled ? '時間到' : '';
     const to = s === 'end' ? nextSide(m, r) : '';
-    if (to) return { act: 'mmNext', d: to, label: `換${sideName(to)}`, disabled };
-    if (s === 'end' || done(m, r)) return { act: 'mmRound', d: 1, label: '下一回合', disabled };
-    return { act: 'mmStart', label: `開始 ${clock(ms(m))}`, disabled: !hasScreen(m) && !!(pick || m.who) };
+    if (to) return { act: 'mmNext', d: to, label: `換${sideName(to)}`, disabled, tip };
+    if (s === 'end' || done(m, r)) return { act: 'mmRound', d: 1, label: '下一回合', disabled, tip };
+    const need = !hasScreen(m);
+    return {
+      act: 'mmStart',
+      label: `開始 ${clock(ms(m))}`,
+      disabled: need && !!(pick || m.who),
+      tip: !need
+        ? ''
+        : !phones().length
+          ? '要再一支手機進來'
+          : m.who && !pick
+            ? '等那支手機點開始'
+            : pick
+              ? '選誰的手機當電視'
+              : '',
+    };
   },
   idle() {
     const m = st();
@@ -223,28 +272,24 @@ APPS.mime = {
     const r = rnd(m);
     if (busy(m) || !done(m, r)) return null;
     const w = winners(m, r);
+    const round = `mime:${m.seed}:${teamPlay() ? 't' : 'p'}${r}:`;
     return {
-      key: `mime:${m.seed}:${r}:${order().map((t) => got(m, r, t))}`,
+      key: round + order().map((t) => got(m, r, t)),
+      round,
       p: w.map((t) => actor(m, t)).filter(Boolean),
       t: teamPlay() ? w : [],
     };
+  },
+  // 換誰上場、重來、換手機
+  more() {
+    const m = st();
+    return (busy(m) ? '' : picksHtml(m)) + actsHtml(m);
   },
   host() {
     if (!order().length) return '<p class="banner info">先到設定加名單</p>';
     const m = st();
     const s = state(m);
-    const r = rnd(m);
-    const t = tm(m);
-    let h = `${screenAsk(m)}<p class="sub">第 ${r} 回合・輪到</p>`;
-    if (!busy(m))
-      h += `<div class="picks">${order()
-        .map((id) => {
-          const x = teamPlay() ? team(id) : null;
-          return `<button class="btn${x ? ` tc${x.o}` : ''}" data-act="mmTeam" data-key="${esc(id)}" aria-pressed="${
-            t === id
-          }">${x ? shape(x.o) : ''}${esc(sideName(id))} ${got(m, r, id) ?? ''}</button>`;
-        })
-        .join('')}</div>`;
+    let h = `${screenAsk(m)}<p class="sub">第 ${rnd(m)} 回合・輪到</p>${busy(m) ? '' : picksHtml(m)}`;
     h += `<p class="turn mm-stage">${onStage(m)}</p>`;
     if (s !== 'idle')
       h += `<div class="big-host"><p class="t mm-live">${timeText(m)}</p>${
@@ -252,18 +297,7 @@ APPS.mime = {
       }<p>答對 ${m.n || 0} 題・Pass ${m.p || 0}</p></div>`;
     // 個人玩的成績已經寫在上面的名字旁邊
     if (!busy(m) && teamPlay()) h += `<div class="mm-host-table">${table(m, 99)}</div>`;
-    h += '<div class="acts">';
-    if (busy(m)) h += askBtn('mmEnd', '提早結束', '確定結束', '', 'sm');
-    else {
-      if (s === 'end' || got(m, r, t) !== undefined)
-        h += askBtn('mmRedo', teamPlay() ? '這隊重來' : '這個人重來', '確定重來', '', 'sm');
-      h += `<button class="btn sm" data-act="mmRound" data-d="-1"${r <= 1 ? ' disabled' : ''}>上一回合</button>`;
-      if (APPS.mime.next().act !== 'mmRound')
-        h += '<button class="btn sm" data-act="mmRound" data-d="1">下一回合</button>';
-      h += askBtn('mmReset', '全部重來', '確定全部重來', '', 'sm');
-    }
-    if (!info().tv) h += `<button class="btn sm" data-act="mmSwap" aria-pressed="${pick === 'swap'}">換手機</button>`;
-    return `${h}</div>`;
+    return h + actsHtml(m);
   },
   // 玩家（和下場玩的主持人）手機：不能有題目
   watch() {
@@ -439,7 +473,7 @@ whilePlaying('mime', 200, () => {
   const now = s + justEnded(m);
   if (now !== seen) {
     seen = now;
-    if (S.tab === 'game' || S.tab === 'me') refresh(); // me＝主持人自己也下場玩
+    if (S.tab === 'game') refresh();
   }
   if (role() !== 'host' || m.tm !== tm(m)) return;
   const kk = `${rnd(m)}_${m.tm}`;

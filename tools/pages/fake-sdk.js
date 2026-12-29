@@ -29,8 +29,8 @@ export const get = async (r) => snapshot(await call('get', r.path));
 export const set = (r, value) => call('write', { [r.path]: value });
 export const update = (r, values) =>
   call('write', Object.fromEntries(Object.entries(values).map(([k, v]) => [r.path ? r.path + '/' + k : k, v])));
-let pushed = 0;
-export const push = (r) => ({ path: r.path, key: '-K' + String(Date.now()) + String(++pushed).padStart(4, '0') });
+let pushed = 0; // 編號加上裝置名稱：兩台同一刻新增的，跟真的 Firebase 一樣不會撞在一起
+export const push = (r) => ({ path: r.path, key: '-K' + String(Date.now()) + String(++pushed).padStart(4, '0') + window.__device });
 export const onDisconnect = () => ({ remove: async () => {}, cancel: async () => {} });
 
 const listeners = new Map();

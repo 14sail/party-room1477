@@ -9,6 +9,11 @@
 .c4cols .btn{ min-width:0; width:var(--cell); min-height:48px; padding:0; }
 .c4wrap:has(.c4cols .btn:not(:disabled)) .c4 i{ cursor:pointer; }
 .c4wrap{ display:flex; flex-direction:column; align-items:center; margin-top:var(--space-md); }
+/* 主持人下場玩：直放時棋盤縮矮，盡量露在主持列上面。格子最小 44px 才按得準，所以矮的手機和橫放還是要捲 */
+body.has-bar{ --c4-vh:1vh; }
+@supports (height:100svh){ body.has-bar{ --c4-vh:1svh; } }
+body.has-bar #app :is(.c4,.c4cols){ --cell:min(calc((100vw - 2 * var(--space-md) - 6 * 4px - 16px) / 7),56px,max(44px,calc((100 * var(--c4-vh) - 430px) / 6))); }
+body.has-bar .c4wrap{ margin-top:var(--space-xs); }
 .disc{ display:inline-block; width:1em; height:1em; border-radius:50%; vertical-align:-.12em; }
 .disc.s0{ background:var(--c0,var(--color-crt-r)); }
 .disc.s1{ background:var(--c1,var(--color-accent-2)); }

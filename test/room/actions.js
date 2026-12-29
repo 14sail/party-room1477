@@ -1,14 +1,27 @@
 // 按鈕（act）、要按兩下的按鈕（sure）、欄位改變（change）、表單（form）要做的事。
-import { ref, set } from '../shared/firebase.js';
-import { db, newId, save, write } from './db.js';
+import { ref, runTransaction, set, update } from '../shared/firebase.js';
+import { base, db, newId, save, write } from './db.js';
 import { $, copyText, rand, shuffle, store, toast } from '../shared/util.js';
 import { S, params } from './state.js';
 import { TEAM_NAMES, num, signed } from './look.js';
-import { lastBatch, picked, whoText } from './scoring.js';
+import {
+  claim,
+  lastBatch,
+  oldLogs,
+  owed,
+  paidKeys,
+  paidLogs,
+  paysWin,
+  picked,
+  result,
+  settled,
+  whoText,
+} from './scoring.js';
 import {
   cur,
   fc,
   gifts,
+  hostPlays,
   info,
   members,
   myPid,
@@ -50,14 +63,31 @@ export const act = {
   avDone() {
     S.avOpen = false;
     S.avSkip = true;
+    S.avNew = false;
   },
   avOpen() {
     S.avOpen = true;
-    scrollTo(0, 0);
+    if (!S.sheet) scrollTo(0, 0);
   },
   nameOpen() {
     S.nameOpen = true;
-    scrollTo(0, 0);
+  },
+  sheet(d) {
+    S.sheet = d.id;
+    S.sec = d.d || '';
+    S.avOpen = S.nameOpen = false;
+  },
+  sheetClose() {
+    const { sheet } = S;
+    S.sheet = '';
+    S.avOpen = S.nameOpen = false;
+    setTimeout(() => {
+      const b = document.querySelector(`[data-act=sheet][data-id=${sheet}]`);
+      if (b) b.focus({ preventScroll: true });
+    });
+  },
+  sheetSec(d) {
+    S.sec = S.sec === d.id ? '' : d.id;
   },
   nameClose() {
     S.nameOpen = false;
@@ -74,9 +104,13 @@ export const act = {
     }
     const ok = await write(w);
     if (ok) {
-      S.tab = role() === 'host' ? 'me' : 'score';
       S.nameOpen = false;
-      if (mine !== d.id) S.avSkip = false;
+      if (mine !== d.id) {
+        S.avSkip = false;
+        S.avNew = !curItem();
+      }
+      if (S.sheet) return;
+      S.tab = role() === 'host' ? 'game' : 'score';
       scrollTo(0, 0);
     }
   },
@@ -119,11 +153,14 @@ export const act = {
   async setBy(d) {
     if (cur()) await write({ [`show/set/${cur().g}/by`]: d.d });
   },
-  barScore() {
-    S.barOpen = !S.barOpen;
+  async winScore(d) {
+    if (owed().length) await addMany(Number(d.d), owed());
   },
   setToggle(d, b) {
     S.setOpen = b.getAttribute('aria-expanded') !== 'true';
+  },
+  linesToggle() {
+    S.linesOpen = !S.linesOpen;
   },
   padSign(d) {
     S.padNeg = d.d === '-1' ? `${d.key}:${d.id}` : '';
@@ -200,11 +237,14 @@ export const act = {
     S.picked = [];
     S.pickedFor = '';
     S.setOpen = null;
+    S.linesOpen = false;
+    if (hostPlays()) scrollTo(0, 0);
     // 開始只是換成這個遊戲；說明要主持人自己按「播放說明」。電視正在放上一個遊戲的說明或畫面就先退回計分榜
     const f = fc();
     const w = { 'show/cur': { g: d.id, t: Date.now() } };
     // 換成另一個遊戲：那個遊戲上一次留下的進度一起清掉（同一個遊戲正在進行就不動）
-    if (it.app && !(cur() && cur().g === d.id)) Object.assign(w, clearPlay(it.app));
+    if (it.app && !(cur() && cur().g === d.id))
+      Object.assign(w, clearPlay(it.app), { [`show/set/${d.id}/paid`]: null });
     if (f && (f.p === 'intro' || f.p === 'game')) w.focus = { p: 'board', t: Date.now(), x: '', pull: !!f.pull };
     await write(w);
   },
@@ -299,11 +339,16 @@ export const sure = {
       w[`players/${me}/by`] = null;
       w[`players/${me}/av`] = null;
     }
-    if (await write(w)) S.tab = 'setup';
+    if (await write(w)) S.sheet = '';
+  },
+  // 主持列的復原：只退這一局的那一次（或改數字之前加的）
+  async undoWin() {
+    const r = result();
+    const l = r ? paidLogs(r.key) : [];
+    await takeBack(l.length ? l : oldLogs(r));
   },
   async undo() {
-    const l = lastBatch();
-    if (l.length) await write(Object.fromEntries(l.map((x) => [`log/${x.id}`, null])), '已復原');
+    await takeBack(lastBatch());
   },
   async release(d) {
     await write({ [`players/${d.id}/by`]: null, [`players/${d.id}/av`]: null }, '已放開');
@@ -318,17 +363,19 @@ export const sure = {
   // 結束：這個遊戲的進度（題目、搶答、棋盤、結果）一起清掉，下次開是全新的；分數不動
   async endGame() {
     const it = curItem();
-    S.barOpen = false;
-    S.picked = [];
-    S.pickedFor = '';
-    await write({
+    const ok = await write({
       ...(it && it.app ? clearPlay(it.app) : {}),
       'show/cur': null,
+      ...(cur() ? { [`show/set/${cur().g}/paid`]: null } : {}),
       focus:
         fc() && (fc().p === 'intro' || fc().p === 'game')
           ? { p: 'board', t: Date.now(), x: '', pull: !!fc().pull }
           : fc(),
     });
+    if (!ok) return;
+    S.sheet = '';
+    S.picked = [];
+    S.pickedFor = '';
   },
   async giftClear(d) {
     await write({ [`gifts/${d.id}`]: null }, '已清掉');
@@ -351,9 +398,7 @@ export const change = {
       w[`players/${me}/av`] = null;
     }
     if ((await write(w)) && el.checked) {
-      S.tab = 'me';
-      S.nameOpen = false;
-      S.avSkip = false;
+      S.tab = 'game';
       scrollTo(0, 0);
     }
   },
@@ -497,20 +542,45 @@ function points(v) {
 }
 
 // 一次加給好幾個（p:玩家、t:隊伍）：一起寫、時間相同，復原時也一起退
-function addScore(keys, d) {
-  const app = curApp();
-  const r = app && app.result ? app.result() : null;
+async function addScore(keys, d) {
+  const r = result();
   const g = cur() ? cur().g : '';
-  const at = Date.now();
-  const w = r ? { [`show/set/${g}/paid`]: r.key } : {};
+  const at = Math.round(sNow());
+  const w = {};
   keys.forEach((k) => {
     w[`log/${newId('log')}`] = { to: k.slice(2), k: k[0], d, at, ...(g ? { g: g.slice(0, 40) } : {}) };
   });
-  return write(w);
+  if (!r || settled(r.key) || !paysWin(r, keys, d)) return write(w);
+  // 這個結果第一次加給贏家：先搶到再寫分數，兩位主持人同時按只會加一次
+  const path = `${base()}/show/set/${g}/paid`;
+  let taken = false;
+  const ok = await save(async () => {
+    taken = !(await runTransaction(ref(db, path), claim(r.key, at))).committed;
+    if (taken) {
+      toast('這一局加過分了');
+      return;
+    }
+    try {
+      await update(ref(db, base()), w);
+    } catch (e) {
+      await update(ref(db, path), { [r.key]: null }).catch(() => {}); // 沒加到就放回去，才能再按
+      throw e;
+    }
+  });
+  return ok && !taken;
 }
 
-async function addMany(d) {
-  const keys = picked();
+// 退掉這幾筆；是某個結果的第一次就一起放開，才能再加
+async function takeBack(l) {
+  if (!l.length) return;
+  const w = Object.fromEntries(l.map((x) => [`log/${x.id}`, null]));
+  paidKeys(l).forEach((k) => {
+    w[`show/set/${cur().g}/paid/${k}`] = null;
+  });
+  await write(w, '已復原');
+}
+
+async function addMany(d, keys = picked()) {
   if (!keys.length) {
     toast('先選要加給誰');
     return false;
@@ -519,7 +589,7 @@ async function addMany(d) {
   if (ok) {
     toast(`${whoText(keys.map((k) => ({ k: k[0], to: k.slice(2) })))} ${signed(d)}`);
     S.picked = [];
-    S.barOpen = false;
+    S.sheet = '';
   } else S.picked = keys;
   return ok;
 }

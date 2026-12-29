@@ -7,6 +7,7 @@ import {
   S,
   Sfx,
   calm,
+  hostPlays,
   members,
   myPid,
   player,
@@ -62,11 +63,28 @@ const stateHtml = () => {
   const n = upNext();
   const mine = p && p.id === myPid();
   let h = `<div class="big-host"><p class="turn${mine ? ' me' : ''}">${
-    !p ? '等主持人選人' : mine ? '輪到你推！' : `${whoHtml(p)} 推`
+    !p ? (hostPlays() ? '選誰先推' : '等主持人選人') : mine ? '輪到你推！' : `${whoHtml(p)} 推`
   }</p>`;
   if (p) h += `<p class="q">${!b.t ? '還沒抽' : rolling() ? '抽選中' : esc(items()[b.i % items().length])}</p>`;
   return `${h}${n ? `<p class="soft small">下一個：${esc(n.n)}</p>` : ''}</div>`;
 };
+
+// 點名字換誰推
+function picksHtml() {
+  const id = (now() || {}).id;
+  const btn = (act, x, on, cls, icon) =>
+    `<button class="btn${cls}" data-act="${act}" data-id="${esc(x.id)}" aria-pressed="${on}">${icon}${esc(
+      x.n,
+    )}</button>`;
+  const people = (act, list) =>
+    `<div class="picks">${list.map((p) => btn(act, p, p.id === id, '', '')).join('')}</div>`;
+  if (!teamPlay()) return `<p class="sub">誰在推</p>${people('btWho', players())}`;
+  const tid = id && teamOf(id);
+  return `<p class="sub">哪一隊推</p><div class="picks">${teams()
+    .filter((t) => members(t.id).length)
+    .map((t) => btn('btTeam', t, t.id === tid, ` tc${t.o}`, shape(t.o)))
+    .join('')}</div>${tid ? `<p class="sub">這次換誰推</p>${people('btSub', members(tid))}` : ''}`;
+}
 
 let spun = null;
 let who = null;
@@ -86,33 +104,32 @@ APPS.bottle = {
   },
   next() {
     const n = upNext();
-    if (!n) return { act: 'btNext', label: teamPlay() ? '隊伍裡還沒有人' : '還沒有名單', disabled: true };
+    if (!n)
+      return {
+        act: 'btNext',
+        label: teamPlay() ? '隊伍裡還沒有人' : '還沒有名單',
+        disabled: true,
+        tip: teamPlay() ? '先到「設定」分隊' : '先到「設定」加名單',
+      };
     if (!now()) return { act: 'btNext', label: '選第一個人' };
-    if (!st().t) return { act: 'btSpin', label: '抽', alt: { act: 'btNext', label: '換下一個' } };
-    if (rolling()) return { act: 'btSpin', label: '抽選中', disabled: true };
+    if (!st().t)
+      return {
+        act: 'btSpin',
+        label: '抽',
+        alt: { act: 'btNext', label: '換下一個', hold: now().id === myPid() && '輪到你，確定？' },
+      };
+    if (rolling()) return { act: 'btSpin', label: '抽選中', disabled: true, tip: '等它停下來' };
     return { act: 'btNext', label: '換下一個', alt: { act: 'btSpin', label: '再抽' } };
   },
   result() {
     const { t } = st();
     const p = now();
-    return t && p ? { key: `${t}:${p.id}`, p: [p.id], t: [teamOf(p.id)].filter(Boolean) } : null;
+    return t && p && !rolling()
+      ? { key: `${t}:${p.id}`, p: [p.id], t: [teamOf(p.id)].filter(Boolean), word: '推', tip: '推完再加分' }
+      : null;
   },
-  watch: stateHtml,
-  host() {
-    const id = (now() || {}).id;
-    const btn = (act, x, on, cls, icon) =>
-      `<button class="btn${cls}" data-act="${act}" data-id="${esc(x.id)}" aria-pressed="${on}">${icon}${esc(
-        x.n,
-      )}</button>`;
-    const people = (act, list) =>
-      `<div class="picks">${list.map((p) => btn(act, p, p.id === id, '', '')).join('')}</div>`;
-    if (!teamPlay()) return `${stateHtml()}<p class="sub">誰在推</p>${people('btWho', players())}`;
-    const tid = id && teamOf(id);
-    return `${stateHtml()}<p class="sub">哪一隊推</p><div class="picks">${teams()
-      .filter((t) => members(t.id).length)
-      .map((t) => btn('btTeam', t, t.id === tid, ` tc${t.o}`, shape(t.o)))
-      .join('')}</div>${tid ? `<p class="sub">這次換誰推</p>${people('btSub', members(tid))}` : ''}`;
-  },
+  watch: () => stateHtml() + (hostPlays() ? picksHtml() : ''),
+  host: () => stateHtml() + picksHtml(),
   tv() {
     spun = null;
     who = null;

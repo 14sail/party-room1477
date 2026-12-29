@@ -22,7 +22,7 @@
 .stp-miss{ margin-top:var(--space-sm); }
 /* 主持人下場玩：大按鈕讓出底部主持列的位置，兩個中間留空才不會按錯 */
 body.has-bar .stp-n{ margin:var(--space-xs) 0; font-size:4rem; }
-body.has-bar .stp-btn{ min-height:clamp(88px,calc(100vh - 460px),220px); min-height:clamp(88px,calc(100svh - 460px - env(safe-area-inset-bottom)),220px); }
+body.has-bar .stp-btn{ min-height:clamp(88px,calc(100vh - 470px),220px); min-height:clamp(88px,calc(100svh - 470px - env(safe-area-inset-bottom)),220px); }
 @media (max-height:480px){ body.has-bar .stp-n{ font-size:2.5rem; } body.has-bar .stp-btn{ min-height:80px; } }
 .fc-stp .stp-tg{ margin:0; font-size:min(6vw,7vh); }
 .fc-stp .stp-n{ margin:0; font-size:min(34vw,40vh); }

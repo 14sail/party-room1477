@@ -1,20 +1,46 @@
 // 遊戲登記處，與現在這個遊戲的資料。
 import { $focus } from './page.js';
 import { S } from './state.js';
-import { cur, fc, hasTeams, info, myPid, nameOf, player, plays, team, teamName, teamOf, teams } from './data.js';
+import {
+  cur,
+  fc,
+  hasTeams,
+  hostPlays,
+  info,
+  myPid,
+  nameOf,
+  player,
+  plays,
+  team,
+  teamName,
+  teamOf,
+  teams,
+} from './data.js';
 import { MODES } from '../games/list.js';
 
 export const KIND = { phone: '手機', aid: '附畫面', phys: '實體' };
 export const kindOf = (g) => (g.app ? (APPS[g.app] && APPS[g.app].phone ? 'phone' : 'aid') : 'phys');
 // 每個遊戲的 game.js 把自己登記進來（APPS.<代號> = {…}）：
 //   ...about      名稱、玩法說明、對陣方式（同資料夾的 info.js）
-//   next()        主持人的下一步：{ act, label, d?, disabled?, alt? }，alt 是旁邊的第二顆（例如 Pass）；沒有下一步回 null
+//   help          主持人按「?」看的步驟（寫在 info.js）：3 到 4 行、每行 12 個字內
+//   next()        主持人的下一步：{ act, label, d?, disabled?, hold?, tip?, alt? }，alt 是旁邊的第二顆（例如 Pass）；沒有下一步回 null
+//                 hold：按了會結束這一輪、而這支手機的玩家還能作答卻還沒作答時，給一句「你還沒按，確定？」；
+//                 下場玩的主持人就要按兩下。其他時候給空的
+//                 tip：問號第一行要說的話（12 個字內），不給就說「現在按「<label>」」。現在按了會太早結束、
+//                 跳錯誤，或不能按（disabled）的時候都要給，例如「等大家按完，再揭曉」
 //   idle()        還沒開始或已經出結果：可以改設定。開始後設定會收起來
 //   setup()       開始前的設定（範圍、題庫…）
-//   host()        主持人面板中間那塊：狀態、名單、少用的按鈕（下一步和設定不用畫）
-//   result()      有結果時回 { key, p: [玩家], t: [隊伍] }：加分面板先幫主持人選好贏的人。key 每一局不同
-//   phone()       玩家手機上的操作；沒有就只看說明
-//   watch()       附畫面的實體遊戲：玩家手機上看的狀態（可以沒有）
+//   setupStays    出結果後設定也留在頁面上（true）：每一局都要重選的，例如四子棋選誰對誰
+//   host()        只主持的人面板中間那塊：狀態、名單、少用的按鈕（下一步和設定不用畫）
+//   must()        下場玩的主持人一定要填的東西（例如克數），接在設定下面；沒有就不用寫
+//   more()        下場玩的主持人少用的操作（這局不算、換手機…），放在「更多」；不能有答案
+//   result()      有結果時回 { key, p: [玩家], t: [隊伍], word?, tip?, round? }：加分先幫主持人選好贏的人。
+//                 key 每個結果不同、同一個結果永遠一樣（不要用公布時間），不能有 . # $ [ ] /；
+//                 round 是 key 開頭那段「哪一局」，同一局改了數字才知道前面加過分；
+//                 word 接在名字後面，不寫就是「贏」；tip 是問號在還沒加分時說的話
+//   phone()       玩家手機上的操作；沒有就只看說明。下場玩的主持人也看這個，「等主持人…」要換成該按哪顆，
+//                 一定要選的（選誰推、用誰的手機）也直接放這裡（hostPlays()）
+//   watch()       附畫面的實體遊戲：玩家手機上看的狀態（可以沒有）。下場玩的主持人同上
 //   screen        沒電視時要借一支手機當電視（true）；onScreen(on) 那支手機點了開始（true）或重新整理後又在等人點（false）時做的事
 //   tv()          投影的骨架；update() 投影跟著資料更新；sound() 切到投影時放的聲音
 //   art           小圖，viewBox 120×90
@@ -88,7 +114,7 @@ export const whyNot = () => {
   if (!me) return '先選名字才能玩';
   if (!teamPlay()) return '';
   const t = team(teamOf(me));
-  if (!t) return '你還沒有隊伍，請主持人幫你分隊';
+  if (!t) return hostPlays() ? '你還沒有隊伍，到「設定」分隊' : '你還沒有隊伍，請主持人幫你分隊';
   return capOnly() && t.cap !== me ? `這一場由小隊長${nameOf(t.cap)}按` : '';
 };
 

@@ -53,8 +53,8 @@ async function openTv(w) {
 
 // 開一個遊戲：主持人、電視、兩支手機都進房，遊戲按了「開始」
 // opt：solo 不分隊、plays 主持人也下場（用 p3 凱西）、noTv 沒接電視、caps 兩隊都有小隊長
-async function startGame(w, id, more, opt = {}) {
-  seed(w, { lineup: { 0: 'a:' + id }, ...more });
+async function startGame(w, id, extra, opt = {}) {
+  seed(w, { lineup: { 0: 'a:' + id }, ...extra });
   const r = w.db.data.rooms[ROOM];
   if (opt.solo) {
     delete r.teams;
@@ -72,20 +72,32 @@ async function startGame(w, id, more, opt = {}) {
   const bob = await openPlayer(w, 'bob');
   await host.tap('[data-tab=game]');
   await host.act('startGame', { id: 'a:' + id });
+  // 下場玩的主持人：電視要放什麼在「更多」裡
+  const plays = r.hosts.host.play;
+  if (plays) await more(host, 'tv');
   await host.act('fcGo', { id: 'intro' });
   await w.tick(3000);
   await w.snap('說明');
   await host.act('fcGo', { id: 'game' });
+  if (plays) await shut(host);
   const play = () => (w.db.data.rooms[ROOM].play || {})[id] || {};
   return { host, tv, ann, bob, play, room: () => w.db.data.rooms[ROOM] };
 }
 
 // 遊戲結束後進度要清掉（BE-09）；keep 是主持人自己設的東西，要留著
 async function endGame(w, g, keep = []) {
+  if (g.room().hosts.host.play) await g.host.act('sheet', { id: 'more' });
   await g.host.sure('endGame');
   const left = Object.keys(g.play()).filter((k) => !keep.includes(k));
   if (left.length) throw new Error('結束後還留著上一局的 ' + left.join('、'));
   await w.snap('結束');
 }
 
-module.exports = { ROOM, KEY, INVITE, LINK, seed, user, openHost, openPlayer, openTv, startGame, endGame };
+// 下場玩的主持人：打開「更多」的一段，用完按叉叉
+async function more(host, sec) {
+  await host.act('sheet', { id: 'more' });
+  await host.act('sheetSec', { id: sec });
+}
+const shut = (host) => host.tap('.sheet-x');
+
+module.exports = { more, shut, ROOM, KEY, INVITE, LINK, seed, user, openHost, openPlayer, openTv, startGame, endGame };

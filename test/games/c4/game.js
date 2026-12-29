@@ -153,7 +153,13 @@ APPS.c4 = {
     return !st().b || !!st().win;
   },
   next() {
-    return this.idle() ? { act: 'c4Start', label: st().b ? '再一局' : '開始' } : null;
+    if (!this.idle()) return null;
+    const [a, b] = pair();
+    return {
+      act: 'c4Start',
+      label: st().b ? '再一局' : '開始',
+      tip: !a || !b ? '先選誰對誰' : a === b ? '選兩個不同的' : '',
+    };
   },
   result() {
     const c = st();
@@ -161,6 +167,7 @@ APPS.c4 = {
     const side = sides(c)[Number(c.win)];
     return side.k === 'p' ? { key: c.t, p: [side.id] } : { key: c.t, p: c.by ? [c.by] : [], t: [side.id] };
   },
+  setupStays: true, // 每一局都要選誰對誰
   setup() {
     const v = pair();
     const opts = teamPlay() ? teams() : players();
@@ -170,15 +177,16 @@ APPS.c4 = {
         .join('')}</select>`;
     return `<p class="sub">誰對誰</p><div class="grid2">${pick('c4a', '先手', v[0])}${pick('c4b', '後手', v[1])}</div>`;
   },
+  more() {
+    return APPS.c4.idle() ? '' : `<div class="acts">${askBtn('c4Stop', '這局不算', '確定不算')}</div>`;
+  },
   host() {
     const c = st();
     if (!c.b) return '';
     const mine = myTurn(c);
     return `<p class="turn${mine ? ' me' : ''}" style="margin-top:var(--space-md)">${status(c)}</p>${
       c.win ? '' : `<p class="soft small" style="text-align:center">${mine ? '輪到你了！' : helpText(c)}</p>`
-    }<div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, canDrop(c)))}</div>${
-      c.win ? '' : `<div class="acts">${askBtn('c4Stop', '這局不算', '確定不算')}</div>`
-    }`;
+    }<div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, canDrop(c)))}</div>${APPS.c4.more()}`;
   },
   phone() {
     const c = st();
@@ -189,7 +197,7 @@ APPS.c4 = {
     const noteHtml = note ? `<p class="soft small" style="text-align:center">${note}</p>` : '';
     if (!c.b)
       return `<p class="soft" style="margin-top:var(--space-md)">${
-        role() === 'host' ? '先到「主持」選誰對誰。' : '等主持人開局。'
+        role() === 'host' ? '選誰對誰，再按「開始」' : '等主持人開局。'
       }</p>${noteHtml}`;
     return `<p class="turn${mine ? ' me' : ''}">${
       mine ? `<span class="disc s${c.turn || 0}"></span> 輪到你了！` : status(c)

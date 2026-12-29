@@ -1,6 +1,6 @@
 // 千萬別眨眼的每一種情況：換碗算法、有沒有電視、個人／隊伍／只讓小隊長、主持人下場、一起選／輪流／搶答、限時、幫沒手機的人點
 const { pathToFileURL } = require('url');
-const { startGame, openPlayer, endGame } = require('../room-setup.cjs');
+const { startGame, openPlayer, endGame, more, shut } = require('../room-setup.cjs');
 
 const must = (ok, what) => {
   if (!ok) throw new Error(what);
@@ -125,7 +125,11 @@ module.exports = async (w) => {
     const m = g.play();
     return algo.mix(m.seed, m.lv, algo.levels(m.run)[m.lv - 1], m.run.trick).end;
   };
-  // 畫面上的碗跟算式這一刻的位置一樣（差一格畫面以內）
+  // 畫面上的碗跟算式這一刻的位置一樣（差一格畫面以內）。繞出最上排、最下排的弧線，畫面上會壓扁成 0.6 倍
+  const flat = (y, h) => {
+    const edge = Math.min(h - 1, Math.max(0, y));
+    return edge + (y - edge) * 0.6;
+  };
   const spots = (d) =>
     d.page.locator('.bl-live .bl-bowl').evaluateAll((l) =>
       l.map((b) =>
@@ -142,9 +146,38 @@ module.exports = async (w) => {
     must(l.length === p.c, `${d.name} 沒有在播換位置`);
     const off = Array.from({ length: 34 }, (_, ago) => {
       const at = algo.where(p, w.time - ago - m.st - 2600);
-      return Math.max(...l.map(([x, y], i) => Math.hypot(x - at[i][0], y - at[i][1])));
+      return Math.max(...l.map(([x, y], i) => Math.hypot(x - at[i][0], y - flat(at[i][1], p.h))));
     });
     must(Math.min(...off) < 0.02, `${d.name} 的碗位置不對，差 ${Math.min(...off).toFixed(2)} 格`);
+  };
+  // 電視：最下排的碗繞到最前面（弧高 0.63 格、放大 1.12、歪 13 度）時，不能被底部色條切到
+  const clear = async (d) => {
+    for (const c of [3, 6, 7, 12, 18]) {
+      const { w: cols, h } = algo.layout(c);
+      for (const size of [
+        [1280, 720],
+        [1920, 1080],
+      ]) {
+        await d.page.setViewportSize({ width: size[0], height: size[1] });
+        const over = await d.page.evaluate(
+          ([W, H, y]) => {
+            const board = document.querySelector('.bl-live');
+            const old = [board.getAttribute('style'), board.innerHTML];
+            board.style.cssText = `--w:${W};--h:${H}`;
+            const b = board.querySelector('.bl-bowl');
+            b.style.transform = `translate(0,${y * 100}%) scale(1.12)`;
+            b.firstChild.style.transform = 'rotate(13.2deg)';
+            const low = b.firstChild.getBoundingClientRect().bottom;
+            board.setAttribute('style', old[0]);
+            board.innerHTML = old[1];
+            return low - document.querySelector('.focus > .bars:last-of-type').getBoundingClientRect().top;
+          },
+          [cols, h, flat(h - 1 + 0.63, h)],
+        );
+        must(over <= 0, `${size.join('x')}、${c} 個碗：被底部色條切到 ${over.toFixed(1)}px`);
+      }
+    }
+    await d.page.setViewportSize({ width: 1280, height: 720 });
   };
   // 不是黃金、也不在 skip 裡的碗
   const empty = (g, ...skip) => [0, 1, 2, 3].find((i) => i !== answer(g) && !skip.includes(i));
@@ -189,6 +222,7 @@ module.exports = async (w) => {
   await w.tick(400);
   must(a && a !== String(await spots(g.tv)), '電視的碗沒有在動');
   await onTrack(g, g.tv);
+  await clear(g.tv);
   await noGold(g.tv, g.ann);
   await g.tv.page.reload();
   await w.tick(300);
@@ -439,15 +473,14 @@ module.exports = async (w) => {
   await host.sees('看電視');
   await wait(4500);
   await noGold(host);
-  await host.tap('[data-tab=game]');
+  await more(host, 'tv');
   await noGold(host);
   await host.act('watch');
   await noGold(host);
   await count(host, '#focus .bl-live', 1);
   await host.tap('.fc-close');
+  await shut(host);
   await stop(g);
-  await noGold(host);
-  await host.tap('[data-tab=me]');
   await noGold(host);
   await host.sees('小安 沒有手機'); // 下場玩也可以幫忙點
   await host.act('blHelp', { d: empty(g) });
@@ -463,7 +496,7 @@ module.exports = async (w) => {
   await next(host, '掀開');
   await opened();
   await host.sees('猜對了');
-  await host.act('barScore');
+  await more(host, 'score');
   await picks(host, 'p:p3');
 
   // ---- 檢查找到過的：重點同一個碗、連點換下一個、搶到的人被刪 ----
@@ -479,6 +512,7 @@ module.exports = async (w) => {
   g = await again({ solo: true }, { n: 1, ans: 'turn' });
   await next(g.host, '開始');
   await stop(g);
+  await w.tick(700); // 按鈕剛換掉的 0.6 秒不收
   await g.host.page.evaluate(() => {
     const press = () => document.querySelector('.next [data-act=blNext]').click();
     press();

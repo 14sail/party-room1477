@@ -1,5 +1,5 @@
 // 手忙腳亂：不分隊、分隊、主持人＋玩家（看不到題目）、沒電視借手機、換手機
-const { startGame, endGame } = require('../room-setup.cjs');
+const { startGame, endGame, more, shut } = require('../room-setup.cjs');
 
 const picked = (d) =>
   d.page.evaluate(() =>
@@ -19,11 +19,11 @@ module.exports = async (w) => {
     w.devices = [];
     return startGame(w, 'mime', ...a);
   };
-  // 比一次：答對 n 題就提早結束（少用的按鈕在「遊戲」分頁）
+  // 比一次：答對 n 題就提早結束（下場玩的在「更多」裡）
   const run = async (g, n) => {
     await w.tick(3200);
     for (let i = 0; i < n; i++) await g.host.act('mmRight');
-    if (g.room().hosts.host.play) await g.host.tap('.host-bar [data-tab=game]');
+    if (g.room().hosts.host.play) await more(g.host, 'game');
     await g.host.sure('mmEnd');
     await w.tick(1500);
   };
@@ -92,7 +92,7 @@ module.exports = async (w) => {
   await g.tv.sees(cur(g));
   await g.ann.notSees(cur(g));
 
-  // 主持人＋玩家：用主持列，兩頁都看不到題目
+  // 主持人＋玩家：用主持列，頁面和「更多」都看不到題目
   g = await again({}, { plays: true });
   await g.host.act('mmStart');
   await g.host.sees('小安 上場', '準備');
@@ -109,20 +109,21 @@ module.exports = async (w) => {
   await g.host.act('mmNext');
   await g.host.act('mmStart');
   await w.tick(3200);
-  await g.host.tap('.host-bar [data-tab=game]');
+  await more(g.host, 'game');
   await g.host.notSees(cur(g));
+  await g.host.act('sheetSec', { id: 'tv' });
   await g.host.act('watch'); // 「在我手機看」也不能有題目
   await g.host.sees('3:00');
   await g.host.notSees(cur(g));
   await g.host.tap('[data-fc=close]');
+  await shut(g.host);
   await g.host.act('mmRight');
   await g.host.act('mmRight');
-  await g.host.tap('[data-tab=me]');
   await w.tick(180000, true);
   await w.tick(2000);
-  await g.host.act('barScore');
+  await more(g.host, 'score');
   same(await picked(g.host), 't:t1', '下場玩預選');
-  await g.host.act('barScore');
+  await shut(g.host);
   await g.host.act('mmRound', { d: 1 });
 
   // 沒電視：問用誰的手機，那支手機點了就開始
@@ -173,7 +174,7 @@ module.exports = async (w) => {
   await has(g.ann, '#focus .mm', false);
   if (await heard(g.ann)) throw new Error('結束後那支手機還有聲音');
 
-  // 沒電視、主持人＋玩家、不分隊：在「我」那一頁選手機
+  // 沒電視、主持人＋玩家、不分隊：同一頁選手機
   g = await again({}, { noTv: true, plays: true, solo: true });
   await g.host.act('mmStart');
   await g.host.sees('用誰的手機當電視？');

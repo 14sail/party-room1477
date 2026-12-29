@@ -9,9 +9,12 @@ import {
   S,
   Sfx,
   canPeek,
+  capOnly,
   face,
+  hostPlays,
   myPid,
   nameOf,
+  players,
   plays,
   refresh,
   sNow,
@@ -135,6 +138,17 @@ const buzzes = (m) =>
     .sort((a, b) => a.at - b.at)
     .filter((b, i, l) => l.findIndex((x) => x.side === b.side) === i);
 const mySide = () => sideOf(myPid());
+const canBuzz = (m) => state(m) === 'run' && !whyNot() && !buzzes(m).some((b) => b.side === mySide());
+
+// 能用手機作答的有哪幾邊（個人玩一人一邊）：問號要知道大家答完了沒
+const sidesIn = () => [
+  ...new Set(
+    players()
+      .filter((p) => p.by && (!teamPlay() || !capOnly() || (team(sideOf(p.id)) || {}).cap === p.id))
+      .map((p) => sideOf(p.id))
+      .filter(Boolean),
+  ),
+];
 
 const digitsHtml = (d) =>
   `<p class="c24-host" role="img" aria-label="題目 ${[...d].join(' ')}">${[...d]
@@ -193,8 +207,16 @@ APPS.c24 = {
     const s = state(st());
     if (s === 'none') return { act: 'c24New', label: '出題' };
     if (s === 'idle') return { act: 'c24Start', label: '開始', alt: { act: 'c24New', label: '換一題' } };
-    if (s === 'cd') return { act: 'c24Open', label: '倒數中', disabled: true };
-    return s === 'run' ? { act: 'c24Open', label: '公布解答' } : { act: 'c24New', label: '下一題' };
+    if (s === 'cd') return { act: 'c24Open', label: '倒數中', disabled: true, tip: '準備，倒數中' };
+    if (s === 'open') return { act: 'c24New', label: '下一題' };
+    const mine = canBuzz(st());
+    const left = sidesIn().some((id) => !buzzes(st()).some((b) => b.side === id));
+    return {
+      act: 'c24Open',
+      label: '公布解答',
+      hold: mine && '你還沒按，確定？',
+      tip: hostPlays() && mine ? '算出來就按「想到了」' : left ? '等大家想到，再公布' : '',
+    };
   },
   idle() {
     return !['cd', 'run'].includes(state(st()));
@@ -239,7 +261,10 @@ APPS.c24 = {
   phone() {
     const m = st();
     const s = state(m);
-    if (s === 'none' || s === 'idle') return '<p class="soft" style="margin-top:var(--space-md)">等主持人出題。</p>';
+    if (s === 'none' || s === 'idle')
+      return `<p class="soft" style="margin-top:var(--space-md)">${
+        !hostPlays() ? '等主持人出題。' : s === 'none' ? '按「出題」' : '題目好了，按「開始」'
+      }</p>`;
     if (s === 'cd') return `<p class="stp-n">${Math.max(1, Math.ceil((m.st + CD - sNow()) / 1000))}</p>`;
     let h = digitsHtml(m.d);
     if (s === 'run') {
@@ -342,7 +367,7 @@ Object.assign(APP_ACT, {
   },
   c24Buzz: () => {
     const m = st();
-    if (state(m) !== 'run' || whyNot() || buzzes(m).some((b) => b.side === mySide())) return false;
+    if (!canBuzz(m)) return false;
     return write({ [`play/c24/buzz/${qi(m)}/${S.uid}`]: { p: myPid(), at: serverTimestamp() } });
   },
 });

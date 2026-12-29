@@ -1,5 +1,5 @@
 // 我畫我猜的每一種情況：不分隊、分隊、只讓小隊長、主持人也玩、沒電視；整局只按「下一步」
-const { startGame, openPlayer, endGame } = require('../room-setup.cjs');
+const { startGame, openPlayer, endGame, more, shut } = require('../room-setup.cjs');
 module.exports = async (w) => {
   const next = async (d, label) => {
     const now = await d.page.locator('.next .go').innerText();
@@ -61,6 +61,8 @@ module.exports = async (w) => {
     for (let n = from; n <= 5; n++) {
       await ask(g.host, n);
       await next(g.host, '公布答案');
+      // 下場玩、自己還沒搶：要按兩下
+      if (await g.host.page.locator('.next .go.warn').count()) await next(g.host, '你還沒搶，確定？');
     }
     await next(g.host, '公布全部答案');
     await g.ann.sees('全部答案');
@@ -144,28 +146,27 @@ module.exports = async (w) => {
   await reply(g.ann, await answer(g));
   await winner(g.host, 't:t0');
 
-  // 主持人也玩、沒電視：主持列走完，自己搶答，在「我」分頁也念題
+  // 主持人也玩、沒電視：主持列走完，自己搶答，也由他的手機念題
   g = await again({}, { plays: true, noTv: true });
   const { host } = g;
   await host.tap('#sound');
   await read(host);
   await g.ann.notSees('聽電視念');
   const heard = await host.page.evaluate(() => window.__heard.filter((t) => t.startsWith('念「')).length);
-  if (heard < 17) throw new Error('主持人在「我」分頁只念了 ' + heard + ' 句');
+  if (heard < 17) throw new Error('主持人的手機只念了 ' + heard + ' 句');
   await count(host, '.host-bar', 1);
   await ask(host, 1);
   await w.snap('主持人也玩');
   await host.act('dgBuzz');
   await host.notSees('答案：', '看答案');
-  await host.tap('[data-tab=game]');
+  await host.act('sheet', { id: 'more' });
   await host.notSees('答案：', '看答案');
-  await count(host, '[data-act=dgBuzz], #f-dg', 0);
-  await host.tap('[data-tab=me]');
+  await shut(host);
   await reply(host, await answer(g));
   await host.sees('答對');
-  await host.act('barScore');
+  await more(host, 'score');
   await winner(host, 'p:p3');
-  await host.act('barScore');
+  await shut(host);
   await finish(g, 2);
   await next(host, '再一局');
   await waits(host, '準備');

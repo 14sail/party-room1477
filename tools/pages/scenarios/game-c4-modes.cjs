@@ -1,5 +1,5 @@
 // 四子棋：隊對隊、只讓小隊長、主持人下場（不能幫有手機的對手下）、代下、沒電視、沒分到隊的人
-const { startGame } = require('../room-setup.cjs');
+const { startGame, more } = require('../room-setup.cjs');
 const picked = (d) =>
   d.page.locator('[data-act=pick][aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.id).join());
 const want = (got, ok, what) => {
@@ -73,7 +73,7 @@ module.exports = async (w) => {
     await drop(g.bob, 1);
   }
   await drop(g.ann, 0);
-  await g.host.act('barScore');
+  await more(g.host, 'score');
   want(await picked(g.host), 't:t0', '小隊長贏');
   await w.snap('只讓小隊長');
 
@@ -86,19 +86,14 @@ module.exports = async (w) => {
   await g.host.sees('輪到你了');
   await drop(g.host, 0);
   want(await canDrop(g.host), 0, '不能幫對手下');
-  await g.host.tap('.host-row [data-tab=game]');
-  want(await canDrop(g.host), 0, '遊戲分頁也不能幫對手下');
-  await g.host.tap('[data-tab=me]');
   for (let i = 0; i < 3; i++) {
     await drop(g.bob, 1);
     await drop(g.host, 0);
   }
   await g.tv.sees('凱西 贏了');
-  await g.host.act('barScore');
+  await more(g.host, 'score');
   want(await picked(g.host), 'p:p3', '主持列預選');
   await g.host.act('scoreMany', { d: 100 });
-  await g.host.tap('.host-row [data-tab=game]');
-  await g.host.act('setToggle');
   await g.host.choose('[data-draft=c4b]', 'p4');
   await next(g.host);
   await drop(g.host, 0);

@@ -159,14 +159,16 @@ const memKey = () => `bm-side-${S.code}`;
 function oldSide(c) {
   if (!c.sides || !mem || mem.t !== c.t) return null;
   const me = mySide(c);
-  // crew 是按「開始」那一刻兩邊各有哪幾支手機；之後才進來的（別支手機、無痕視窗）選了誰的名字都不算
-  const late = c.crew && me >= 0 && c.crew[S.uid] !== me;
-  const now = late ? -1 : me >= 0 ? me : hostPlays() ? -1 : null;
+  // 開打後看 crew：按「開始」那一刻兩邊各有哪幾支手機。之後才進來的（別支手機、無痕視窗）選了誰的名字都不算。
+  // 兩邊都沒手機時 crew 是空的，資料庫不會存，所以看 shot 才知道開打了沒
+  const at = c.shot ? c.crew?.[S.uid] : me >= 0 ? me : undefined;
+  const now = at ?? (me >= 0 || hostPlays() ? -1 : null);
   if (now !== null && (mem.side === null || (mem.side < 0 && now >= 0))) {
     mem.side = now;
     store.set(memKey(), `${c.t}:${now}`);
   }
-  return mem.side;
+  // 擺船時換過邊、開打時在另一邊：兩邊的船都可能看過，都不給看
+  return c.shot && mem.side >= 0 && at >= 0 && at !== mem.side ? -1 : mem.side;
 }
 const seeShips = (c, s) => {
   const old = oldSide(c);
@@ -176,7 +178,7 @@ const seeShips = (c, s) => {
 const blind = (c) => {
   const old = oldSide(c);
   if (old === null || (old >= 0 && mySide(c) === old)) return '';
-  if (mySide(c) >= 0) return old < 0 ? '開打後才加入，看不到船' : '你換過邊，看不到這邊的船';
+  if (mySide(c) >= 0) return old >= 0 ? '你換過邊，看不到這邊的船' : mem.side >= 0 ? '你換過邊，看不到船' : '開打後才加入，看不到船';
   return canPeek() ? `你玩過這局，看不到${old < 0 ? '' : '對方的'}船` : '';
 };
 // 兩邊現在各有哪幾支手機：{ 手機的 uid: 哪一邊 }
@@ -394,7 +396,7 @@ function putHtml(c, s) {
   const off = ships.length ? '' : ' disabled';
   return `<span class="bm-cap${tint(c, s)}">${badge(c, s)}<b>${seaTitle(c, s)}</b><span class="bm-hint">拖船，點一下轉方向</span></span><span class="bm-sea bm-put s${s}${tint(c, s)}" data-s="${s}" style="--n:${
     c.n
-  }" role="group" aria-label="擺船">${WAVES}${cells}${ships
+  }" role="group" aria-label="擺船">${WAVES}${badge(c, s)}${cells}${ships
     .map(shipBtn(c, s))
     .join(
       '',

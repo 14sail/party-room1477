@@ -45,6 +45,7 @@ module.exports = async (w) => {
   // ---- 誰能按看開始時定下來的，不看現在的設定；隊伍的顏色與隊名 ----
   await w.edit((d) => (d.rooms[ROOM].teams.t1.cap = 'p2'));
   await next('擺船');
+  await count(g.ann, '.bm-put > .shape', 1);
   await k.ready(g.ann, g.bob);
   must(g.play().how === 'turn', '應該是輪流');
   await w.edit((d) => {

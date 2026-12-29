@@ -9,7 +9,9 @@ module.exports = async (w) => {
     await d.tap('[data-tab=score]');
     await d.act('notMe');
     await d.act('iam', { id: pid });
-    await d.act('setAv'); // 沒選形象，重新整理後會停在選形象那頁
+    await w.tick(300);
+    if (await d.page.locator('[data-act=setAv]').count()) await d.act('setAv'); // 沒選形象，重新整理後會停在選形象那頁
+    else if (await d.page.locator('[data-act=avDone]').count()) await d.act('avDone');
     await d.tap('[data-tab=game]');
   };
 
@@ -79,6 +81,62 @@ module.exports = async (w) => {
   await count(g.ann, '.bm-put .bm-ship', 4);
   await g.ann.notSees('你換過邊');
   await k.hidden(g.ann, 1);
+
+  // ---- 兩邊都沒手機：crew 是空的，開打後才選名字的一樣看不到 ----
+  g = await k.open({ solo: true });
+  await k.pick('p3', 'p4');
+  await next('擺船');
+  for (const s of [0, 1]) await g.host.act('bmOk', { id: s });
+  await next('開始');
+  await k.wait();
+  must(!g.play().crew, '兩邊都沒手機，crew 應該是空的');
+  await rename(g.bob, 'p4');
+  await g.bob.sees('開打後才加入，看不到船');
+  for (const s of [0, 1]) await k.hidden(g.bob, s);
+
+  // ---- 開打後手機的紀錄不見了：靠 crew 認出原本那一邊 ----
+  const forget = async (d) => {
+    await d.page.evaluate(() => Object.keys(localStorage).forEach((x) => x.startsWith('bm-side-') && localStorage.removeItem(x)));
+    await d.page.reload();
+    await w.tick(600);
+    await d.tap('[data-tab=game]');
+  };
+  g = await k.open({ solo: true });
+  await k.pick('p1', 'p2');
+  await next('擺船');
+  await k.ready(g.ann, g.bob);
+  must(JSON.stringify(g.play().crew) === '{"ann":0,"bob":1}', `crew 不對：${JSON.stringify(g.play().crew)}`);
+  await forget(g.ann);
+  await k.hidden(g.ann, 0, false);
+  await k.hidden(g.ann, 1);
+
+  // ---- 擺船時點錯名字再改回來：兩邊都看過，開打後都不給看 ----
+  g = await k.open({ solo: true });
+  await k.pick('p3', 'p2');
+  await w.edit((d) => (d.rooms[ROOM].players.p2.by = null));
+  await rename(g.ann, 'p3');
+  await next('擺船');
+  await rename(g.ann, 'p2');
+  await g.ann.sees('你換過邊，看不到這邊的船');
+  await g.host.act('bmOk', { id: 0 });
+  await g.ann.act('bmHelp');
+  await next('開始');
+  await k.wait();
+  await g.ann.sees('你換過邊，看不到船');
+  for (const s of [0, 1]) await k.hidden(g.ann, s);
+
+  // ---- 主持人下場玩：開打後不玩了、紀錄也不見了 ----
+  g = await k.open({ solo: true, noTv: true, plays: true });
+  await k.pick('p3', 'p4');
+  await next('擺船');
+  for (const s of [0, 1]) await g.host.act(s ? 'bmHelp' : 'bmOk', { id: s });
+  await next('開始');
+  await k.wait();
+  await g.host.tap('.me-btn');
+  await g.host.sure('quitPlay');
+  await forget(g.host);
+  await k.hidden(g.host, 0, false);
+  await k.hidden(g.host, 1);
 
   // ---- 主持人下場玩：擺船時取消下場、換成對手、勾回來 ----
   g = await k.open({ solo: true, noTv: true, plays: true });

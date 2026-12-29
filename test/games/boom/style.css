@@ -56,10 +56,10 @@ body.has-bar .bm:has(> .bm-fire ~ .bm-tip){ --rest:416px; }
 .bm-sea.s1{ --bm-sea:color-mix(in oklab,var(--color-crt-c) 35%,var(--color-paper)); --bm-line:color-mix(in oklab,var(--color-crt-c) 52%,var(--color-paper)); }   /* 兩邊的海一深一淺，才不會看錯 */
 /* 隊伍玩：海是隊伍的顏色。太亮火就看不清楚，所以淺的隊色放少一點 */
 .bm-sea[class*=tc]{ --p:34%; --bm-sea:color-mix(in oklab,var(--tc) var(--p),var(--color-paper)); --bm-line:color-mix(in oklab,var(--tc) calc(var(--p) + 18%),var(--color-paper)); }
-/* 海底的大圖形跟隊伍一樣，不靠顏色也分得出是哪一隊。跟格線同色，不搶記號 */
-.bm-sea > .shape{ position:absolute; inset:14%; z-index:-1; width:72%; height:72%; fill:none; stroke:var(--bm-line); stroke-width:1.6; pointer-events:none; }
-.bm-sea.tc2{ --p:30%; }
-.bm-sea.tc3{ --p:26%; }
+/* 海底的大圖形跟隊伍一樣，不靠顏色也分得出是哪一隊。對海面至少 3:1；綠和黃本來就亮，壓暗一點才不搶記號 */
+.bm-sea > .shape{ position:absolute; inset:14%; z-index:-1; width:72%; height:72%; fill:none; stroke:color-mix(in oklab,var(--tc) var(--q,100%),var(--color-paper)); stroke-width:1.1; pointer-events:none; }
+.bm-sea.tc2{ --p:30%; --q:70%; }
+.bm-sea.tc3{ --p:26%; --q:65%; }
 .bm-aim .bm-sea.on:has(~ .bm-fire){ outline:4px solid var(--color-accent-2); }
 .bm-pic{ width:auto; height:100%; overflow:visible; }
 .bm-waves{ position:absolute; z-index:-1; inset:0; overflow:hidden; }

@@ -170,7 +170,7 @@ button.bm-mini:active .bm-sea{ outline-color:var(--color-accent-2); }
 /* 玩家的角色坐在鴨子裡：跟鴨子同樣大小的像素，下半身被鴨子擋住。鴨子圖 24×18，角色 16×16 */
 .bm-pal{ position:relative; display:block; height:100%; }
 .bm-pal .px{ --px:calc(var(--s) * .8889); position:absolute; left:6.25%; top:-8%; }
-.bm-pal img.px.lin{ border-radius:0; box-shadow:none; }
+.bm-pal img.px.cast{ border-radius:0; box-shadow:none; }
 .bm-pal .bm-pic{ position:relative; }
 @keyframes bm-drift{ 0%{ opacity:0; transform:translateY(120%) scale(.6); } 22%{ opacity:1; transform:translateY(-55%) scale(1.15) rotate(-12deg); } 40%{ transform:translateY(0) rotate(6deg); } 100%{ transform:translateX(calc((var(--i) - .8) * 70%)); } }
 @keyframes bm-bob{ from{ transform:rotate(-7deg); } to{ transform:translateY(-7%) rotate(7deg); } }

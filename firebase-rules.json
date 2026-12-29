@@ -97,6 +97,9 @@
           "hide": {
             ".validate": "newData.isString() && newData.val().length <= 3000"
           },
+          "chars": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,10}(,[a-z]{2,10}){0,19}$/)"
+          },
           "$other": {
             ".validate": false
           }

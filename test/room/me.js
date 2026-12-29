@@ -1,6 +1,7 @@
 // 玩家的畫面：選名字、選形象、我的隊、遊戲。下場玩的主持人也用這幾塊（host.js、sheet.js）。
 import { esc } from '../shared/util.js';
 import { ICON } from '../shared/icons.js';
+import { CHARS, charsOn } from '../shared/chars.js';
 import { S } from './state.js';
 import { info, members, myPid, player, players, team, teamOf } from './data.js';
 import { AVS, CROWN, artOf, avPic, teamChip } from './look.js';
@@ -39,14 +40,19 @@ export function avView() {
   players().forEach((p) => {
     if (p.av && p.id !== me) by[p.av] = p.n;
   });
-  let h = `<h2>選一個形象</h2><div class="avs">${AVS.map(([k, n]) => {
-    const taken = by[k];
-    return `<button class="btn${k === 'lin' ? ' special' : ''}" data-act="setAv" data-id="${k}" aria-pressed="${
-      k === mine
-    }"${taken ? ' disabled' : ''}>${avPic(k, k === mine)}<span>${n}${
-      taken ? `<small>${esc(taken)}</small>` : ''
-    }</span></button>`;
-  }).join('')}</div>`;
+  // 真人角色：管理者替這間房勾選的，加上我正在用的（剛被取消勾選也留到自己換掉）
+  const on = charsOn(info().chars);
+  const cast = CHARS.filter(([k]) => on.has(k) || k === mine);
+  let h = `<h2>選一個形象</h2><div class="avs">${[...cast, ...AVS]
+    .map(([k, n], i) => {
+      const taken = by[k];
+      return `<button class="btn${i < cast.length ? ' special' : ''}" data-act="setAv" data-id="${k}" aria-pressed="${
+        k === mine
+      }"${taken ? ' disabled' : ''}>${avPic(k, k === mine)}<span>${n}${
+        taken ? `<small>${esc(taken)}</small>` : ''
+      }</span></button>`;
+    })
+    .join('')}</div>`;
   return `${h}<div class="acts"><button class="btn${mine ? ' go' : ''}" data-act="avDone">${
     mine ? '好了' : '先不選'
   }</button></div>`;

@@ -54,6 +54,43 @@ module.exports = async (w) => {
   await a.page.click('label:has([data-see="a:c4"])');
   await w.tick(100);
   if (w.db.data.rooms[code].info.hide !== 'a:c4') throw new Error('藏遊戲沒存到');
+  // 角色：預設都沒勾，勾了就存，全部取消就沒有這欄
+  const chars = () => w.db.data.rooms[code].info.chars;
+  const ticked = () => a.page.locator('[data-char]:checked').count();
+  const tick = async (k) => {
+    await a.page.click(`label:has([data-char=${k}])`);
+    await w.tick(100);
+  };
+  if ((await a.page.locator('[data-char]').count()) !== 13 || (await ticked()))
+    throw new Error('角色預設要 13 位都沒勾');
+  await tick('mei');
+  await tick('lin');
+  if (chars() !== 'mei,lin' || (await ticked()) !== 2) throw new Error('勾的角色沒存對：' + chars());
+  await a.sees('2 / 13');
+  await w.snap('勾角色');
+  await tick('lin');
+  await tick('mei');
+  if (chars() !== undefined || (await ticked())) throw new Error('角色全部取消後還留著：' + chars());
+  // 網路慢，前一格還沒存好就連勾；同時別的管理者也勾了一位
+  const handle = w.handle;
+  let open;
+  const slow = new Promise((r) => (open = r));
+  w.handle = async (...a) => {
+    if (a[1] === 'swap') await slow;
+    return handle.apply(w, a);
+  };
+  for (const k of ['lin', 'mei', 'tong']) await tick(k);
+  w.db.data.rooms[code].info.chars = 'di'; // 這台畫面還沒收到
+  w.handle = handle;
+  open();
+  await w.tick(500);
+  if ((chars() || '').split(',').sort().join() !== 'di,lin,mei,tong' || (await ticked()) !== 4)
+    throw new Error('連續勾有漏存或蓋掉別人的：' + chars());
+  for (const k of ['lin', 'mei', 'tong', 'di']) await tick(k);
+  await a.setOnline(false);
+  await tick('di');
+  if (chars() !== undefined || (await ticked())) throw new Error('沒存成功的角色要還原成沒勾');
+  await a.setOnline(true);
   await w.edit((d) => {
     d.rooms[code].hosts = { h1: { token: 'x'.repeat(16), t: w.time, play: true } };
     d.rooms[code].players = { p1: { n: '小安', o: 1, by: 'h1' } };

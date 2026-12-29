@@ -93,8 +93,8 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\
     const s = JSON.stringify(r);
     if(/members|claims|people-list/.test(s)) bad('BE-15', 'firebase-rules.json 還有原專案的成員判斷（members／claims），新專案沒有這些資料');
     ok('規則檔可解析，頂層齊全');
-    for(const [file, name] of [['rules-pick', '選碗與搶答規則'], ['rules-boom', '轟隆隆規則']]){
-      const p = require('./pages/' + file + '.cjs')(r);
+    for(const [file, name] of [['rules-pick', '選碗與搶答規則'], ['rules-boom', '轟隆隆規則'], ['rules-room', '角色規則']]){
+      const m = require('./pages/' + file + '.cjs'), p = (m.check || m)(r);
       for(const w of p.wrong) bad('BE-15', name + '：' + w);
       ok(name + ' ' + p.count + ' 例');
     }

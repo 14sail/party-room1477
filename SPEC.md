@@ -29,7 +29,7 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 |---|---|
 | `*.html` | 只有骨架，載入樣式與 `main.js` |
 | `config.js` | 連哪個 Firebase 專案。正式站與測試站唯一不同的檔 |
-| `shared/` | 三個頁面共用：顏色與按鈕（`base.css`）、房間與管理入口的版面（`ui.css`）、小工具、圖示、音效、QR、Firebase、比手畫腳題庫 |
+| `shared/` | 三個頁面共用：顏色與按鈕（`base.css`）、房間與管理入口的版面（`ui.css`）、小工具、圖示、音效、QR、Firebase、真人角色名單（`chars.js`）、比手畫腳題庫 |
 | `room/`、`admin/`、`charades/` | 各頁自己的程式，`main.js` 是進入點，`state.js` 是狀態（都放在 `S`） |
 | `games/<遊戲>/` | 一個遊戲一個資料夾：`info.js` 名稱與玩法說明、`game.js` 程式、`style.css` 樣式。只有算式、不碰畫面的可以另外一檔（`dg/quiz.js`、`blink/mix.js`、`boom/fleet.js`），圖多的也可以另外一檔（`boom/art.js`）。好幾個遊戲共用的樣式在 `games/common.css` |
 
@@ -140,7 +140,7 @@ test/<檔案>  →  驗證  →  <檔案>（正式站）
 - QR 在檔案裡自己畫，不從網路載入。
 - 入場碼外流就在管理入口換一組：新來的要用新 QR，已經進房的不踢。
 - 一個名字只能被一台裝置選（`players/<pid>/by`）；主持人可以放開。
-- 選完名字接著選像素形象：圖在 `game-chars/px/`（Ninja Adventure，CC0，見該資料夾 LICENSE.txt），林寶是特別角色用 `game-chars/jiugui.webp`。別人選過的形象不能再選；可以先不選，之後在計分榜下面「選形象／換形象」。沒有形象的人在分隊動畫用名字第一個字。
+- 選完名字接著選像素形象：圖在 `game-chars/px/`（Ninja Adventure，CC0，見該資料夾 LICENSE.txt），全部都能選。另外 13 位真人角色（`shared/chars.js`，圖在 `game-chars/`）由管理者在管理入口替每間房逐一勾選，**預設都沒勾**，勾了玩家才選得到；取消勾選時正在用的人保留到自己換掉。沒勾只由畫面擋，資料庫規則不擋。別人選過的形象不能再選；可以先不選，之後在計分榜下面「選形象／換形象」。沒有形象的人在分隊動畫用名字第一個字。
 - 主持人可以設「只主持」或「主持＋玩家」；主持＋玩家時自己也佔一個名字。兩種主持人都只有「計分榜／遊戲／設定」：勾「我也下場玩」會跳到「遊戲」，最上面選名字，接著選形象。換名字、換形象、我的隊、不玩了：點頁首自己的名字，從底部拉上來。
 
 ### 資料結構
@@ -151,7 +151,7 @@ roomKeys/<房號>: <入場碼 10 碼>          管理者與該房主持人讀得
 hostInvites/<房號>/<邀請碼 16 碼>        { t }  只有管理者讀得到（舊資料可能有 used，已不用）
 library/<遊戲id>                         { name, kind: phys|app, app?, lines?, sizes?, modes, opts?, room? }
 rooms/<房號 6 碼>/
-  info     { name, date, open, tv, theme, gift, hide }   date 是開房日（系統自動記，不用填）；hide 是管理者對這間房藏起來的遊戲（a:代號、l:遊戲庫 id，逗號分隔，新遊戲預設看得到）；open、gift（交換禮物）、hide 只有管理者改；tv、theme（電視配色）主持人改
+  info     { name, date, open, tv, theme, gift, hide, chars? }   date 是開房日（系統自動記，不用填）；hide 是管理者對這間房藏起來的遊戲（a:代號、l:遊戲庫 id，逗號分隔，新遊戲預設看得到）；chars 是勾選的真人角色代號（逗號分隔，沒有這欄就是都沒勾）；open、gift（交換禮物）、hide、chars 只有管理者改；tv、theme（電視配色）主持人改
   joined/<uid>: <入場碼>
   hosts/<uid> { token, t, play }
   players/<pid> { n, o, team?, by?, av? }   av 是像素形象代號（選了名字的那台手機自己寫，放開名字時清掉）
@@ -327,5 +327,5 @@ rooms/<房號 6 碼>/
   `log` 一行一題，開頭 1＝答對、0＝Pass。按鈕的動作一律用交易寫，兩支同時按不會算兩次。
 - 時間用伺服器時間：開始後倒數 3 秒，兩邊各自算剩幾秒，時間到不需要寫入。
 - 題庫跟房間的「手忙腳亂」同一套，可在按鈕手機加自己的題目；出過的題目記在那支手機，出完才重來。
-- 吉祥物**只用林寶**（`game-chars/jiugui-full.webp` 全身、`jiugui.webp` 半身），其他角色不放。
+- 吉祥物用像素小人（`game-chars/px/`），**不放真人角色**。
 - 音效只從畫面出；按鈕手機用震動回饋。

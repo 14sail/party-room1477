@@ -274,8 +274,8 @@ module.exports = async (w) => {
   for (const d of [g.ann, g.bob, g.tv]) await count(d, '.bm-show', 1);
   // 坐鴨子的是被打沉那邊選的角色（阿寶選林寶），不是打的人（小安選綠忍者）
   for (const d of [g.ann, g.bob, g.tv]) {
-    await count(d, '.bm-show .bm-pal img.lin', 3);
-    await count(d, '.bm-show .bm-pal .px:not(.lin)', 0);
+    await count(d, '.bm-show .bm-pal img.cast', 3);
+    await count(d, '.bm-show .bm-pal .px:not(.cast)', 0);
   }
   const heard = await g.tv.page.evaluate(() => window.__heard.splice(0));
   must(heard.join() === 'whoosh.mp3,beng.mp3', `擊沉的聲音不對：${heard}`);

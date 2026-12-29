@@ -1,6 +1,7 @@
 // 按鈕（act）、要按兩下的按鈕（sure）、欄位改變（change）、表單（form）要做的事。
 import { ref, runTransaction, set, update } from '../shared/firebase.js';
 import { base, db, newId, save, write } from './db.js';
+import { CHARS, charsOn } from '../shared/chars.js';
 import { $, copyText, rand, shuffle, store, toast } from '../shared/util.js';
 import { S, params } from './state.js';
 import { TEAM_NAMES, num, signed } from './look.js';
@@ -58,6 +59,11 @@ export const act = {
   async setAv(d) {
     const me = myPid();
     if (!me) return;
+    // 畫面開著時管理者剛取消勾選
+    if (CHARS.some((c) => c[0] === d.id) && !charsOn(info().chars).has(d.id) && d.id !== (player(me) || {}).av) {
+      toast('不能選這個了');
+      return;
+    }
     await write({ [`players/${me}/av`]: d.id });
   },
   avDone() {

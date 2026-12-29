@@ -1,4 +1,4 @@
-import { connect, ref, update } from '../shared/firebase.js';
+import { connect, ref, runTransaction, update } from '../shared/firebase.js';
 import { toast } from '../shared/util.js';
 import { S } from './state.js';
 
@@ -25,5 +25,22 @@ export async function write(paths, okText) {
     return false;
   } finally {
     S.busy = false;
+  }
+}
+
+// 逗號分隔的名單（藏起來的遊戲、勾選的角色）只加或拿掉一個：連續快點、兩位管理者同時改都不會互相蓋掉
+export async function toggle(path, key, on) {
+  if (!S.online) return toast('沒有網路，還沒存');
+  try {
+    await runTransaction(ref(db, path), (v) => {
+      const list = new Set((v || '').split(',').filter(Boolean));
+      if (on) list.add(key);
+      else list.delete(key);
+      return [...list].join(',') || null;
+    });
+    toast('已存');
+  } catch (e) {
+    console.error('write error', e);
+    toast('沒存成功，再試一次');
   }
 }

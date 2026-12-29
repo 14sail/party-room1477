@@ -1,6 +1,7 @@
-// 房間列表與單一房間：玩家入口、主持人、活動、看得到的遊戲、關閉與重置。
+// 房間列表與單一房間：玩家入口、主持人、活動、角色、看得到的遊戲、關閉與重置。
 import { esc } from '../shared/util.js';
 import { ICON } from '../shared/icons.js';
+import { CHARS, charImg, charsOn } from '../shared/chars.js';
 import { INVITE_DAYS, S } from './state.js';
 import { qrSvg } from '../shared/qr.js';
 import { askBtn } from './render.js';
@@ -156,6 +157,17 @@ export function roomView(code) {
   h += `<section><div class="head"><h2>活動</h2></div><label class="check"><input type="checkbox" data-gift${
     info.gift ? ' checked' : ''
   }>交換禮物</label></section>`;
+  // 這間房的玩家選形象時看得到哪些真人角色（存的是「勾選的」，預設都沒有）
+  const chars = charsOn(info.chars);
+  h += `<section><div class="head"><h2>角色</h2><span class="soft small">${
+    CHARS.filter(([k]) => chars.has(k)).length
+  } / ${CHARS.length}</span></div><div class="card casts">${CHARS.map(
+    ([k, n, file]) =>
+      `<label class="check"><input type="checkbox" data-char="${k}"${chars.has(k) ? ' checked' : ''}>${charImg(
+        file,
+        'cast',
+      )}${n}</label>`,
+  ).join('')}</div></section>`;
   h +=
     `<section><div class="head"><h2>看得到的遊戲</h2><span class="soft small">${
       all.filter((k) => !hide.has(k)).length

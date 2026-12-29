@@ -84,20 +84,28 @@ body[data-mode=tv]:not(.awake){ cursor:none; }
 .tv-gate{ position:fixed; inset:0; z-index:calc(var(--z-toast) + 6); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-lg); padding:var(--space-lg); background:var(--color-paper); text-align:center; cursor:pointer; font-family:var(--font-head); font-weight:900; font-size:var(--text-title); }
 .tv-gate svg{ color:var(--color-accent-2); }
 .tv-wait > *{ min-width:0; }
-@media (orientation:landscape) and (max-aspect-ratio:17/10){ .tv-wait .qr-svg{ width:min(44vh,34vw); } .tv-big{ font-size:min(5vw,9vh); } .tv-mascot{ height:min(50vh,24vw); } }
+@media (orientation:landscape) and (max-aspect-ratio:17/10){ .tv-wait .qr-svg{ width:min(44vh,34vw); } .tv-big{ font-size:min(5vw,9vh); } }
 @media (orientation:portrait){ .tv-wait{ flex-direction:column; } .tv-wait .side{ align-items:center; text-align:center; } .tv-wait .qr-svg{ width:min(60vw,40vh); } }
-/* 吉祥物：只用林寶（game-chars/jiugui 全身與半身） */
-.hero{ display:block; height:min(260px,34vh); width:auto; margin:0 auto var(--space-lg); animation:bob 2.4s ease-in-out infinite; }
-.half{ display:block; width:120px; height:120px; margin:0 auto var(--space-sm); border-radius:50%; background:var(--color-paper-2); }
-.tv .half{ width:min(26vh,22vw); height:min(26vh,22vw); }
+/* 吉祥物：青蛙面具（game-chars/px/MaskFrog.png，4 欄 × 7 列、每格 16px）。--px 要是 16 的倍數，像素才會整齊；
+   不支援 round() 的舊電視用 @supports 前面的固定大小 */
+.frog{ --px:128px; display:block; flex:none; width:var(--px); height:var(--px); background-repeat:no-repeat; background-size:calc(var(--px) * 4) calc(var(--px) * 7); image-rendering:pixelated; }
+.hero,.tv-mascot{ --px:192px; animation:walk 900ms steps(4) infinite; }
+.hero{ margin:0 auto var(--space-lg); }
+@media (max-height:480px){ .hero{ --px:112px; } }
+/* 舉雙手那一格 */
+.half{ margin:0 auto var(--space-sm); background-position:calc(var(--px) * -1) calc(var(--px) * -6); }
+@supports (width:round(down,10px,16px)){
+  .tv .half{ --px:round(down,min(26vh,22vw),16px); }
+  .tv-end .half{ --px:round(down,min(20vh,16vw),16px); }
+  .tv-mascot{ --px:round(down,min(52vh,22vw),16px); }
+  @media (max-aspect-ratio:17/10){ .tv-mascot{ --px:round(down,18vw,16px); } }
+}
 .tv-end .say{ font-size:min(7vw,10vh); }
 .tv-end .total{ gap:2vw; margin-top:0; font-size:min(5vw,8vh); }
 .tv-end .total b{ font-size:min(34vh,26vw); }
 .tv-end .passes{ font-size:min(3.4vw,5vh); }
-.tv-end .half{ width:min(20vh,16vw); height:min(20vh,16vw); }
-.tv-mascot{ height:min(78vh,52vw); width:auto; animation:bob 2.4s ease-in-out infinite; }
 @media (orientation:portrait){ .tv-mascot{ display:none; } }
-@keyframes bob{ 50%{ transform:translateY(-6px); } }
+@keyframes walk{ to{ background-position:0 calc(var(--px) * -4); } }
 @keyframes pop{ from{ opacity:0; transform:scale(.6); } }
 button.btn:active:not(:disabled),button.btn.go:active:not(:disabled){ background:var(--color-accent-2); color:var(--color-accent-ink); }
 button.pick:active{ background:var(--color-paper-3); border-color:var(--color-accent-2); }

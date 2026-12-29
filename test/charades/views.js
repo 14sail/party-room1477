@@ -8,10 +8,9 @@ import { fresh, pool } from './deck.js';
 
 export const $app = $('app');
 
-// 吉祥物只用林寶
-const mascotFull = (cls) =>
-  `<img class="${cls}" src="${ASSETS}game-chars/jiugui-full.webp" width="522" height="896" alt="林寶">`;
-const mascotHalf = () => `<img class="half" src="${ASSETS}game-chars/jiugui.webp" width="240" height="240" alt="林寶">`;
+// 吉祥物：像素小人「青蛙面具」（CC0，game-chars/px/），不放真人角色
+const mascot = (cls) =>
+  `<span class="frog ${cls}" style="background-image:url(${ASSETS}game-chars/px/MaskFrog.png)" aria-hidden="true"></span>`;
 let view = '';
 
 const mast = (title, left, right) =>
@@ -25,7 +24,7 @@ const offBanner = () =>
 
 function landing() {
   return (
-    `${mast('比手畫腳')}<main class="wrap">${mascotFull('hero')}<div class="picks">` +
+    `${mast('比手畫腳')}<main class="wrap">${mascot('hero')}<div class="picks">` +
     `<button class="pick" data-act="asTv">${icon('tv', 44)}<b>畫面</b><span>放電視、平板，給比的人看</span></button>` +
     `<button class="pick" data-act="asCtl">${icon('phone', 44)}<b>按鈕</b><span>答對、Pass、計時</span></button>` +
     `</div></main>`
@@ -122,7 +121,7 @@ function ctlView() {
 }
 
 function endBody() {
-  return `${mascotHalf()}<p class="say">${S.g.en ? '結束' : '時間到'}</p><p class="total"><span>答對</span><b>${
+  return `${mascot('half')}<p class="say">${S.g.en ? '結束' : '時間到'}</p><p class="total"><span>答對</span><b>${
     S.g.n || 0
   }</b><span>題</span></p><p class="passes">Pass ${S.g.p || 0} 題</p>`;
 }
@@ -151,8 +150,8 @@ function tvView() {
       '按鈕的 QR code',
     )}<div class="side"><p class="tv-title">比手畫腳</p><p class="tv-big"><span>用手機掃描</span><span>當按鈕</span></p><p class="tv-code">代碼<b>${esc(
       S.code,
-    )}</b></p></div>${mascotFull('tv-mascot')}</div>${foot}`;
-  return `<div class="tv">${mascotHalf()}<p class="tv-ready">準備好了嗎？</p><p class="tv-sub">按鈕已連上</p><div class="tv-corner"><span>再加一支按鈕<br>代碼 ${esc(
+    )}</b></p></div>${mascot('tv-mascot')}</div>${foot}`;
+  return `<div class="tv">${mascot('half')}<p class="tv-ready">準備好了嗎？</p><p class="tv-sub">按鈕已連上</p><div class="tv-corner"><span>再加一支按鈕<br>代碼 ${esc(
     S.code,
   )}</span>${qrSvg(linkFor(S.code), '按鈕的 QR code')}</div></div>${foot}`;
 }

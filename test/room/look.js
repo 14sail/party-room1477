@@ -1,6 +1,7 @@
 // 隊伍顏色與形狀、像素形象、遊戲小圖。
 import { APPS } from './catalog.js';
 import { ASSETS, esc } from '../shared/util.js';
+import { CHARS, charImg } from '../shared/chars.js';
 import { nameOf, player, team } from './data.js';
 
 const SHAPES = [
@@ -23,9 +24,8 @@ export const num = (s) => {
   return /^-?\d+$/.test(t) ? Number(t) : NaN;
 };
 
-// 像素形象（Ninja Adventure，CC0，game-chars/px/）；林寶是特別角色，用他自己的圖
+// 像素形象（Ninja Adventure，CC0，game-chars/px/）；真人角色在 shared/chars.js
 export const AVS = [
-  ['lin', '林寶'],
   ['GreenNinja', '忍者'],
   ['NinjaMageOrange', '忍術師'],
   ['BlueSamurai', '武士'],
@@ -61,14 +61,16 @@ export const AVS = [
   ['Woman', '女士'],
 ];
 
-export const avPic = (av, walk) =>
-  !av || !AVS.some((a) => a[0] === av)
+// 真人角色不管這間房有沒有勾都畫：取消勾選時，已經在用的人照樣顯示
+export const avPic = (av, walk) => {
+  const c = CHARS.find((x) => x[0] === av);
+  if (c) return charImg(c[2], 'px cast');
+  return !av || !AVS.some((a) => a[0] === av)
     ? ''
-    : av === 'lin'
-      ? `<img class="px lin" src="${ASSETS}game-chars/jiugui.webp" width="240" height="240" alt="" aria-hidden="true">`
-      : `<span class="px${walk ? ' walk' : ''}" style="background-image:url(${ASSETS}game-chars/px/${
-          av
-        }.png)" aria-hidden="true"></span>`;
+    : `<span class="px${walk ? ' walk' : ''}" style="background-image:url(${ASSETS}game-chars/px/${
+        av
+      }.png)" aria-hidden="true"></span>`;
+};
 export const avOf = (id) => avPic((player(id) || {}).av);
 
 export const teamChip = (tid, extra) => {

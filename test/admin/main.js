@@ -12,7 +12,7 @@ import {
   signOut,
 } from '../shared/firebase.js';
 
-import { auth, db, write } from './db.js';
+import { auth, db, toggle, write } from './db.js';
 import { authErrText, forgetPw, setBusy, signedIn } from './login.js';
 import { $app, refresh, render } from './render.js';
 import { copyText, rand, toast } from '../shared/util.js';
@@ -320,11 +320,13 @@ $app.addEventListener('change', async (e) => {
 
 $app.addEventListener('change', async (e) => {
   if (e.target.dataset.see === undefined || !S.sel) return;
-  const hide = [...document.querySelectorAll('[data-see]')]
-    .filter((x) => !x.checked)
-    .map((x) => x.dataset.see)
-    .join(',');
-  await write({ [`rooms/${S.sel}/info/hide`]: hide || null }, '已存');
+  await toggle(`rooms/${S.sel}/info/hide`, e.target.dataset.see, !e.target.checked);
+  render(); // 寫失敗時把勾勾還原成資料庫的樣子
+});
+
+$app.addEventListener('change', async (e) => {
+  if (e.target.dataset.char === undefined || !S.sel) return;
+  await toggle(`rooms/${S.sel}/info/chars`, e.target.dataset.char, e.target.checked);
   render(); // 寫失敗時把勾勾還原成資料庫的樣子
 });
 

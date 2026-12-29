@@ -46,14 +46,14 @@ section + section, #app > * + section{ margin-top:var(--space-xl); }
 .px{ --px:32px; display:inline-block; flex:none; width:var(--px); height:var(--px); background-repeat:no-repeat; background-size:calc(var(--px) * 4) calc(var(--px) * 7); background-position:0 0; image-rendering:pixelated; vertical-align:middle; }
 .px.walk{ animation:pxwalk 700ms steps(4) infinite; }
 @keyframes pxwalk{ to{ background-position:0 calc(var(--px) * -4); } }
-img.px.lin{ object-fit:cover; image-rendering:auto; border-radius:4px; box-shadow:0 0 0 2px var(--color-accent-2); }
+img.px.cast{ object-fit:cover; image-rendering:auto; border-radius:4px; box-shadow:0 0 0 2px var(--color-accent-2); }
 .avs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:var(--space-sm); margin-top:var(--space-md); }
 .avs .btn{ flex-direction:column; gap:2px; min-height:92px; padding:var(--space-xs); font-size:var(--text-sm); white-space:normal; line-height:1.2; }
 .avs .btn .px{ --px:48px; }
 .avs .btn small{ display:block; font-size:.75rem; color:var(--color-muted); }
 .avs .btn[aria-pressed=true]{ border-color:var(--color-accent-2); box-shadow:0 0 0 2px var(--color-accent-2); }
-.avs .btn.special{ grid-column:span 2; flex-direction:row; gap:var(--space-sm); }
-.avs .btn.special .px{ --px:64px; }
+.avs .btn.special{ gap:5px; padding-inline:4px; }
+.avs .btn.special .px{ --px:56px; }
 .mast .me .px{ --px:20px; margin-right:4px; }
 .name .px{ --px:30px; }
 .me-card{ display:flex; align-items:center; gap:var(--space-md); }

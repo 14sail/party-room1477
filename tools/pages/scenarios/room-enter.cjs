@@ -43,6 +43,14 @@ module.exports = async (w) => {
   await ann.sees('你是誰？', '觀賽');
   await ann.tap('button:has-text("小安")');
   await ann.sees('選一個形象');
+  // 真人角色：管理者替這間房勾了才看得到
+  const cast = async (d, want) => {
+    const got = await d.page.locator('.avs .btn:has(img.cast)').evaluateAll((l) => l.map((b) => b.dataset.id).join());
+    if (got !== want) throw new Error(`${d.name} 看得到的角色是「${got}」，應該是「${want}」`);
+  };
+  await cast(ann, '');
+  await w.edit((d) => (d.rooms[ROOM].info.chars = 'lin,mei'));
+  await cast(ann, 'lin,mei');
   await w.snap('選形象');
   await ann.act('setAv', { id: 'GreenNinja' });
   await ann.sees('計分榜');
@@ -76,8 +84,25 @@ module.exports = async (w) => {
   await host.tap('button:has-text("凱西")');
   await w.snap('主持人選形象');
   await host.act('setAv', { id: 'lin' });
+  const av = (p) => Object.values(w.db.data.rooms[ROOM].players).find((x) => x.n === p).av;
+  if (av('凱西') !== 'lin') throw new Error('勾了的角色選不到');
+  await ann.act('avOpen');
+  if (!(await ann.page.locator('[data-act=setAv][data-id=lin]').isDisabled())) throw new Error('別人用的角色還能選');
+  // 取消勾選：正在用的人留著，別人看不到；畫面還沒更新就按也選不到
+  await w.edit((d) => (d.rooms[ROOM].info.chars = 'mei'));
+  await cast(ann, 'mei');
+  await ann.page.evaluate(() => (document.querySelector('[data-act=setAv][data-id=mei]').dataset.id = 'di'));
+  await ann.act('setAv', { id: 'di' });
+  await ann.sees('不能選這個了');
+  if (av('阿寶')) throw new Error('沒勾選的角色選得到');
+  await ann.act('setAv', { id: 'mei' });
+  if (av('阿寶') !== 'mei') throw new Error('勾了的角色選不到');
   await host.tap('.me-btn');
   await host.sees('換名字');
+  if (!(await host.page.locator('.me-card img.cast').count())) throw new Error('取消勾選後正在用的頭像不見了');
+  await host.act('avOpen');
+  await cast(host, 'lin,mei');
+  await host.act('avDone');
   await w.snap('主持人下場');
   await host.act('nameOpen');
   await host.act('nameClose');

@@ -61,6 +61,10 @@ module.exports = async (w) => {
   await count(cath, '.bm-w-team.tc0', 1);
   await count(g.tv, '.bm-sea.s0.tc0', 1);
   await count(g.tv, '.bm-sea.s1.tc1', 1);
+  // 不靠顏色也分得出是哪一隊：海底、標題、電視的隊名都有隊伍的圖形
+  await count(g.tv, '.bm-sea > .shape', 2);
+  await count(g.tv, '.bm-name .shape', 2);
+  await count(cath, '.bm-cap > .shape', 2);
   await w.snap('隊伍');
   await k.fire(g.ann, k.cells(1)[0], true);
   await w.tick(1000);

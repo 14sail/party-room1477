@@ -22,6 +22,7 @@ import {
   refresh,
   role,
   sNow,
+  shape,
   sure,
   team,
   teamName,
@@ -141,6 +142,11 @@ const tint = (c, s) => {
   const t = isTeam(c) && team(sides(c)[s].id);
   return t ? ` tc${t.o}` : '';
 };
+// 隊伍的圖形（圓、方、三角、星）：不靠顏色也分得出是哪一隊
+const badge = (c, s) => {
+  const t = isTeam(c) && team(sides(c)[s].id);
+  return t ? shape(t.o) : '';
+};
 // 我在哪一邊；都不是就 -1
 const mySide = (c) => {
   const me = myPid();
@@ -153,7 +159,9 @@ const memKey = () => `bm-side-${S.code}`;
 function oldSide(c) {
   if (!c.sides || !mem || mem.t !== c.t) return null;
   const me = mySide(c);
-  const now = me >= 0 ? me : hostPlays() ? -1 : null;
+  // crew 是按「開始」那一刻兩邊各有哪幾支手機；之後才進來的（別支手機、無痕視窗）選了誰的名字都不算
+  const late = c.crew && me >= 0 && c.crew[S.uid] !== me;
+  const now = late ? -1 : me >= 0 ? me : hostPlays() ? -1 : null;
   if (now !== null && (mem.side === null || (mem.side < 0 && now >= 0))) {
     mem.side = now;
     store.set(memKey(), `${c.t}:${now}`);
@@ -168,9 +176,17 @@ const seeShips = (c, s) => {
 const blind = (c) => {
   const old = oldSide(c);
   if (old === null || (old >= 0 && mySide(c) === old)) return '';
-  if (mySide(c) >= 0) return '你換過邊，看不到這邊的船';
+  if (mySide(c) >= 0) return old < 0 ? '開打後才加入，看不到船' : '你換過邊，看不到這邊的船';
   return canPeek() ? `你玩過這局，看不到${old < 0 ? '' : '對方的'}船` : '';
 };
+// 兩邊現在各有哪幾支手機：{ 手機的 uid: 哪一邊 }
+const crewOf = (c) =>
+  Object.fromEntries(
+    players()
+      .filter((p) => p.by)
+      .map((p) => [p.by, sides(c).findIndex((x) => x.id === (x.k === 'p' ? p.id : p.team))])
+      .filter(([, s]) => s >= 0),
+  );
 const hasPhone = (id) => !!(player(id) || {}).by;
 
 // 這一邊由誰擺船；沒有人有手機是空的，主持人幫忙。跟資料庫規則同一套
@@ -347,7 +363,7 @@ function sea(c, s, x, { act = '', tv = false } = {}) {
   const end = ending(x, s) || (tv && x.s === 'place' ? (fleetOf(c, s).ok ? 'ok' : 'busy') : '');
   return `<span class="bm-sea s${s}${tint(c, s)}${act ? ' on' : ''}" style="--n:${n}" role="${act ? 'group' : 'img'}" aria-label="${esc(
     sideName(c, s),
-  )}的海，剩 ${LENS[n].length - sunk.length} 艘">${WAVES}${cells}${ships}${fx}${end ? scene(end, c, s) : ''}</span>`;
+  )}的海，剩 ${LENS[n].length - sunk.length} 艘">${WAVES}${badge(c, s)}${cells}${ships}${fx}${end ? scene(end, c, s) : ''}</span>`;
 }
 
 const shipsLeft = (c, s, x) => LENS[c.n].length - seaOf(c, s, x.upto).sunk.length;
@@ -356,7 +372,7 @@ const seaTitle = (c, s) => {
   return me !== s ? `${esc(sideName(c, s))}的海` : isTeam(c) ? '我們的海' : '我的海';
 };
 const caption = (c, s, x) =>
-  `<span class="bm-cap${tint(c, s)}"><b>${seaTitle(c, s)}</b><span>剩 ${shipsLeft(c, s, x)} 艘</span></span>`;
+  `<span class="bm-cap${tint(c, s)}">${badge(c, s)}<b>${seaTitle(c, s)}</b><span>剩 ${shipsLeft(c, s, x)} 艘</span></span>`;
 
 const soft = (t) => (t ? `<p class="soft bm-tip">${esc(t)}</p>` : '');
 
@@ -376,7 +392,7 @@ function putHtml(c, s) {
   const cells = '<i class="bm-c"></i>'.repeat(c.n * c.n);
   const ships = shipsOf(fleetOf(c, s));
   const off = ships.length ? '' : ' disabled';
-  return `<span class="bm-cap${tint(c, s)}"><b>${seaTitle(c, s)}</b><span class="bm-hint">拖船，點一下轉方向</span></span><span class="bm-sea bm-put s${s}${tint(c, s)}" data-s="${s}" style="--n:${
+  return `<span class="bm-cap${tint(c, s)}">${badge(c, s)}<b>${seaTitle(c, s)}</b><span class="bm-hint">拖船，點一下轉方向</span></span><span class="bm-sea bm-put s${s}${tint(c, s)}" data-s="${s}" style="--n:${
     c.n
   }" role="group" aria-label="擺船">${WAVES}${cells}${ships
     .map(shipBtn(c, s))
@@ -558,7 +574,7 @@ const tvSeas = (c, x) =>
       const note = c.shot ? `剩 ${shipsLeft(c, s, x)} 艘` : fleetOf(c, s).ok ? '好了' : '擺船中';
       return `<div class="bm-half${on}${down}${win}"><p class="bm-name">${on ? pic('cannon') : ''}<span class="${
         t ? `chip tc${t.o}` : ''
-      }">${esc(sideName(c, s))}</span><span class="bm-ships">${note}</span></p>${sea(c, s, x, { tv: true })}</div>`;
+      }">${badge(c, s)}${esc(sideName(c, s))}</span><span class="bm-ships">${note}</span></p>${sea(c, s, x, { tv: true })}</div>`;
     })
     .join('') + (x.s === 'land' && result(c, x) === 'sunk' ? show(c, x) : '');
 
@@ -788,7 +804,7 @@ Object.assign(APP_ACT, {
     return (
       look().s === 'place' &&
       ready(c) &&
-      put({ 'shot/0': { i: 0, s: 1, c: -1, w: 0, h0: 0, h1: 0, at: serverTimestamp() } }, always)
+      put({ 'shot/0': { i: 0, s: 1, c: -1, w: 0, h0: 0, h1: 0, at: serverTimestamp() }, crew: crewOf(c) }, always)
     );
   },
   bmMix: (d) => {

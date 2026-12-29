@@ -1,5 +1,6 @@
 // 轟隆隆：這一局玩過的手機，換名字、取消下場、重新整理都看不到對方的船，但還是能操作；下一局重新算
 const { kit } = require('./game-boom.cjs');
+const { LINK, ROOM, user } = require('../room-setup.cjs');
 
 module.exports = async (w) => {
   const k = kit(w);
@@ -42,10 +43,33 @@ module.exports = async (w) => {
   await k.hidden(g.host, 0, false); // 一直只主持的照舊看得到兩邊
   await k.hidden(g.host, 1, false);
   await k.hidden(g.bob, 0);
-  // 旁邊看的人換成上場的名字：那才是他的邊
+  // 開打後才換成上場名字的（旁邊看的人、另一支手機、無痕視窗）：能打，兩邊的船都看不到
   await rename(g.bob, 'p1');
-  await k.hidden(g.bob, 0, false);
+  await g.bob.sees('開打後才加入，看不到船');
+  await k.hidden(g.bob, 0);
   await k.hidden(g.bob, 1);
+
+  await w.edit((d) => (d.rooms[ROOM].joined.eve = d.rooms[ROOM].joined.ann));
+  await g.host.tap('[data-tab=setup]');
+  await g.host.sure('release', { id: 'p4' });
+  await g.host.tap('[data-tab=game]');
+  const eve = await w.open('eve', LINK, { user: user('eve') });
+  await eve.act('iam', { id: 'p4' });
+  await eve.act('setAv');
+  await eve.tap('[data-tab=game]');
+  await eve.sees('開打後才加入，看不到船');
+  for (const s of [0, 1]) await k.hidden(eve, s);
+  await eve.page.reload();
+  await w.tick(600);
+  await eve.tap('[data-tab=game]');
+  for (const s of [0, 1]) await k.hidden(eve, s);
+  await g.host.tap('[data-tab=setup]');
+  await g.host.sure('release', { id: 'p4' });
+  await g.host.tap('[data-tab=game]');
+  await g.ann.act('iam', { id: 'p4' }); // 原本的手機拿回名字
+  await w.tick(300);
+  if (await g.ann.page.locator('[data-act=avDone]').count()) await g.ann.act('avDone');
+  await g.ann.tap('[data-tab=game]');
 
   // 下一局重新算：現在是 David，就看得到 David 的船
   await g.host.sure('bmEnd');

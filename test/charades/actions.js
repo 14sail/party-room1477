@@ -2,7 +2,7 @@
 import { ref, runTransaction } from '../shared/firebase.js';
 import { db } from './db.js';
 import { $, store, toast } from '../shared/util.js';
-import { S, clean, lines, mins, phaseOf, sNow } from './state.js';
+import { S, clean, justEnded, lines, mins, phaseOf, sNow } from './state.js';
 import { goBig } from './screen.js';
 import { forgetUsed, own, peek, putBack, reshuffle, took } from './deck.js';
 import { ctlJoin, home, leave, tvStart } from './pair.js';
@@ -25,21 +25,27 @@ const base = (x) => {
   return o;
 };
 
-async function tx(fn, after) {
-  if (S.busy) return;
-  S.busy = true;
+async function run(fn, after, undone) {
+  let done = false;
   try {
     const r = await runTransaction(ref(db, `charades/${S.code}`), (x) => {
       if (!x || !x.t) return;
       return fn(x);
     });
-    if (r.committed && after) after();
+    done = r.committed;
+    if (done && after) after();
   } catch (e) {
     console.error('tx', e);
     toast('沒存到，再按一次');
-  } finally {
-    S.busy = false;
   }
+  if (!done && undone) undone();
+}
+
+async function tx(fn, after) {
+  if (S.busy) return;
+  S.busy = true;
+  await run(fn, after);
+  S.busy = false;
 }
 
 const A = {
@@ -73,21 +79,23 @@ const A = {
       },
     );
   },
+  // 不等上一下存好：網路慢時連按也不會漏。題目先拿走，沒算到再放回去
   hit: (d) => {
     const ok = d.v === '1';
     const w = peek();
-    return tx(
+    const was = S.g;
+    took(w);
+    return run(
       (x) => {
-        if (phaseOf(x) !== 'run') return;
+        // 另一支手機同時按了：這一題已經算過
+        if (phaseOf(x) !== 'run' || ['st', 'cur', 'n', 'p'].some((k) => x[k] !== was[k])) return;
         const y = { ...x, cur: w, n: (x.n || 0) + (ok ? 1 : 0), p: (x.p || 0) + (ok ? 0 : 1) };
         const add = `${(ok ? '1' : '0') + (x.cur || '')}\n`;
         if ((x.log || '').length + add.length <= 6000) y.log = (x.log || '') + add;
         return y;
       },
-      () => {
-        took(w);
-        buzz(ok ? 30 : [15, 40, 15]);
-      },
+      () => buzz(ok ? 30 : [15, 40, 15]),
+      () => putBack(w),
     );
   },
   undo: () => {
@@ -126,7 +134,7 @@ const A = {
     S.asking = '';
     return tx((x) => (x.st && !x.en ? { ...x, en: sNow() } : undefined));
   },
-  again: () => tx((x) => base(x)),
+  again: () => tx((x) => (phaseOf(x) === 'end' && !justEnded(x) ? base(x) : undefined)),
   bank: () => {
     S.sub = 'bank';
     render();

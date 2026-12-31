@@ -18,6 +18,7 @@ import {
   players,
   plays,
   refresh,
+  role,
   sNow,
   shape,
   sideOf,
@@ -114,7 +115,7 @@ function resultHtml(s, i) {
       (r) =>
         `<li class="item${r.ok ? ' ok' : r.a !== null ? ' no' : ''}${
           teamPlay() ? ` tc${team(r.side).o}` : ''
-        }">${teamPlay() ? shape(team(r.side).o) : ''}<span class="who"><b>${esc(
+        }">${teamPlay() ? shape(team(r.side).o) : ''}<span class="who"><b style="--fit:${fit(fullName(r))}">${esc(
           fullName(r),
         )}</b><span class="soft small">${
           r.a === null ? (j.done ? '沒答到' : j.now && j.now.u === r.u ? '作答中' : '排隊中') : `答「${esc(r.a)}」`
@@ -274,7 +275,6 @@ APPS.dg = {
     )}${resultHtml(s, s.qi)}`;
   },
   tv() {
-    seen = '';
     return '<div class="fc-page fc-dg"><p class="dg-top"></p><p class="dg-mid"></p><p class="stp-sub"></p><div class="dg-box"></div></div>';
   },
   update() {
@@ -330,20 +330,6 @@ APPS.dg = {
       box.dataset.k = k;
       box.innerHTML = p === 'read' || p === 'cd' ? dots(s) : p === 'end' ? allList(s) : j ? resultHtml(s, s.qi) : '';
     }
-    // 聲音：倒數、念到下一個、開始搶答、有人搶到、答對答錯
-    const win = j && j.win ? j.win.u : '';
-    const wrong = j ? j.list.filter((r) => r.ok === false).length : 0;
-    const sk = [p, big(s), p === 'read' ? curK(s) : '', j ? j.list.length : 0, win, wrong].join('|');
-    if (seen && sk !== seen) {
-      const [pp, pb, , pn, pw, pr] = seen.split('|');
-      if ((p === 'cd' || p === 'qcd') && big(s) !== pb) Sfx.play('tap');
-      if (p === 'buzz' && pp !== 'buzz') Sfx.play('bell');
-      if (j && j.list.length > Number(pn) && pp === p) Sfx.play('ding', 0.7);
-      if (win && win !== pw) Sfx.play('fanfare');
-      else if (wrong > Number(pr) && pp === p) Sfx.play('fail');
-      if (p === 'end' && pp !== 'end') Sfx.play('sparkle');
-    }
-    seen = sk;
   },
   sound() {},
 };
@@ -352,7 +338,29 @@ const allList = (s) =>
   `<ol class="dg-all">${seq(s)
     .map((_, k) => `<li><b>${k + 1}</b>${esc(nameAt(s, k))}</li>`)
     .join('')}</ol>`;
-let seen = '';
+
+// 聲音：倒數、開始搶答、有人搶到、答對答錯。跟著階段走，切到一半才進來的不補播
+let heard = null;
+function listen(s, p) {
+  const j = s.qi !== undefined && s.qi !== null ? judge(s, s.qi) : null;
+  const now = {
+    p,
+    big: big(s),
+    n: j ? j.list.length : 0,
+    win: j && j.win ? j.win.u : '',
+    wrong: j ? j.list.filter((r) => r.ok === false).length : 0,
+  };
+  const was = heard;
+  heard = now;
+  if (!was || (role() === 'tv' && !$focus.querySelector('.fc-dg'))) return;
+  if ((p === 'cd' || p === 'qcd') && now.big !== was.big) Sfx.play('tap');
+  if (p === 'buzz' && was.p !== 'buzz') Sfx.play('bell');
+  if (now.n > was.n && was.p === p) Sfx.play('ding', 0.7);
+  if (now.win && now.win !== was.win) Sfx.play('fanfare');
+  else if (now.wrong > was.wrong && was.p === p) Sfx.play('fail');
+  if (p === 'end' && was.p !== 'end') Sfx.play('sparkle');
+}
+
 let lastSk = '';
 let said = '';
 // 語音：只有出聲的那台念（電視；沒電視時主持人手機）
@@ -421,6 +429,7 @@ function speakTick(s) {
 whilePlaying('dg', 150, () => {
   const s = st();
   const p = stage(s);
+  listen(s, p);
   speakTick(s);
   document.querySelectorAll('#app .dg-live').forEach((el) => {
     const v = big(s);

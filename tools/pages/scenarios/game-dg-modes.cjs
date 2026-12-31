@@ -154,8 +154,12 @@ module.exports = async (w) => {
   await g.ann.notSees('聽電視念');
   const heard = await host.page.evaluate(() => window.__heard.filter((t) => t.startsWith('念「')).length);
   if (heard < 17) throw new Error('主持人的手機只念了 ' + heard + ' 句');
+  await host.page.evaluate(() => (window.__heard.length = 0));
   await count(host, '.host-bar', 1);
   await ask(host, 1);
+  // 沒電視：倒數、鈴聲、搶到、答對都從主持人手機出，各一次
+  const rang = () => host.page.evaluate(() => window.__heard.filter((x) => x.endsWith('.mp3')).join());
+  if ((await rang()) !== 'tap.mp3,tap.mp3,tap.mp3,bell.mp3') throw new Error('倒數和鈴聲不對：' + (await rang()));
   await w.snap('主持人也玩');
   await host.act('dgBuzz');
   await host.notSees('答案：', '看答案');
@@ -164,6 +168,7 @@ module.exports = async (w) => {
   await shut(host);
   await reply(host, await answer(g));
   await host.sees('答對');
+  if ((await rang()) !== 'ding.mp3,fanfare.mp3') throw new Error('搶到、答對的聲音不對');
   await more(host, 'score');
   await winner(host, 'p:p3');
   await shut(host);

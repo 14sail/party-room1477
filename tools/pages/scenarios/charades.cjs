@@ -2,12 +2,24 @@
 module.exports = async (w) => {
   // 吉祥物看得到，而且是像素小人，不是真人角色的圖
   const mascot = async (d) => {
-    const url = await d.page.locator('.frog').evaluate((e) => (e.offsetWidth ? getComputedStyle(e).backgroundImage : ''));
+    const url = await d.page
+      .locator('.frog')
+      .evaluate((e) => (e.offsetWidth ? getComputedStyle(e).backgroundImage : ''));
     if (!url.includes('/game-chars/px/') || (await d.page.locator('img').count()))
       throw new Error(`${d.name} 的吉祥物不對：${url}`);
   };
   const tv = await w.open('tv', 'charades.html', { width: 1280, height: 720 });
   await mascot(tv);
+  await tv.page.evaluate(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor() {
+        super();
+        window.__ctx = this;
+        this.resume = async () => (this.state = 'running');
+      }
+    };
+  });
   await w.snap('首頁');
   await tv.act('asTv');
   await tv.sees('比手畫腳', '代碼');
@@ -46,6 +58,17 @@ module.exports = async (w) => {
   await mascot(tv);
   await mascot(phone);
   await w.snap('時間到');
+  // 剛到時間的 1 秒內多半是還在按「答對」：不能變成再一局
+  await w.edit((d) => (d.charades[code].en = w.time));
+  if (!(await phone.page.locator('[data-act=again]').isDisabled())) throw new Error('時間剛到，「再一局」不能按');
+  await phone.page.evaluate(() => {
+    const b = document.querySelector('[data-act=again]');
+    b.disabled = false;
+    b.click();
+  });
+  await w.tick(100);
+  if (!w.db.data.charades[code].st) throw new Error('時間剛到就收了「再一局」');
+  await w.tick(1000);
   await phone.act('again');
 
   await phone.act('bank');
@@ -55,10 +78,24 @@ module.exports = async (w) => {
   await phone.act('saveBank');
   await phone.act('start');
   await w.tick(3200);
+  // 兩支同時按只算一次；一支連續按每次都算
+  const phone2 = await w.open('phone2', 'charades.html?c=' + code);
+  const n = () => w.db.data.charades[code].n;
+  await Promise.all([phone, phone2].map((d) => d.page.evaluate(() => document.querySelector('.hits .go').click())));
+  await w.tick(200);
+  if (n() !== 1) throw new Error('兩支同時按「答對」，算了 ' + n() + ' 題');
+  for (const d of [phone, phone, phone2, phone]) await d.act('hit', { v: 1 });
+  if (n() !== 5) throw new Error('連續按「答對」應該有 5 題，現在是 ' + n());
+  for (const d of [phone, phone2]) await d.notSees('沒存到');
+  // 音效通道被系統打斷：點一下畫面就接回來
+  await tv.page.evaluate(() => (window.__ctx.state = 'interrupted'));
+  await tv.page.mouse.click(5, 300);
+  if ((await tv.page.evaluate(() => window.__ctx.state)) !== 'running') throw new Error('點了畫面，音效沒有接回來');
   await phone.act('end');
   await phone.act('end');
   await phone.sees('結束');
   await w.snap('提早結束');
+  await w.tick(1000);
   await phone.act('again');
 
   await phone.setOnline(false);
@@ -85,4 +122,23 @@ module.exports = async (w) => {
   await back.tap('.tv-gate');
   await back.sees('ABCD');
   await w.snap('單機與重開');
+
+  // 還沒登入好就按：等登入完自己接著做，不能出現「連不上」
+  let login;
+  w.authGate = new Promise((r) => (login = r));
+  const early = await w.open('early', 'charades.html');
+  await early.act('asCtl');
+  await early.act('solo');
+  const early2 = await w.open('early2', 'charades.html');
+  await early2.act('asCtl');
+  await early2.type('#code', 'ABCD');
+  await early2.tap('連上');
+  for (const d of [early, early2]) {
+    await d.sees('連線中');
+    await d.notSees('連不上');
+  }
+  login();
+  await w.tick(300);
+  await early.sees('沒有畫面');
+  await early2.sees('ABCD', '畫面已連上');
 };

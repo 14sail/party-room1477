@@ -88,12 +88,12 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\
 {
   try{
     const r = JSON.parse(rd('firebase-rules.json')).rules;
-    for(const k of ['admins', 'roomKeys', 'hostInvites', 'library', 'rooms', 'charades'])
+    for(const k of ['admins', 'roomKeys', 'hostInvites', 'hostClaims', 'library', 'rooms', 'charades'])
       if(!(k in r)) bad('BE-15', 'firebase-rules.json 少了頂層 ' + k);
     const s = JSON.stringify(r);
     if(/members|claims|people-list/.test(s)) bad('BE-15', 'firebase-rules.json 還有原專案的成員判斷（members／claims），新專案沒有這些資料');
     ok('規則檔可解析，頂層齊全');
-    for(const [file, name] of [['rules-pick', '選碗與搶答規則'], ['rules-boom', '轟隆隆規則'], ['rules-room', '角色規則']]){
+    for(const [file, name] of [['rules-pick', '選碗與搶答規則'], ['rules-boom', '轟隆隆規則'], ['rules-room', '房間規則']]){
       const m = require('./pages/' + file + '.cjs'), p = (m.check || m)(r);
       for(const w of p.wrong) bad('BE-15', name + '：' + w);
       ok(name + ' ' + p.count + ' 例');
@@ -181,8 +181,11 @@ async function checkDg(f){
   }
   if(broke) bad('FE-12', f + ' 抽題 2000 局有 ' + broke + ' 局不合規定（16 個、不重複、相似 8–12 個、同組不相鄰）');
   const id = w => m.BANK.findIndex(b => b[0] === w);
-  const T = [['籃球','球',0],['籃球','一顆籃球',1],['公車','車',0],['汽車','公車',0],['電視','電視遙控器',0],['遙控器','電視遙控器',1],['魚','鯨魚',0],['電腦','平板電腦',0],['荷包蛋','蛋糕',0],['手機','電話',1],['鼓','打鼓',1],['貓','貓咪',1]];
-  const wrong = T.filter(([q, a, want]) => m.right({seq: String(id(q))}, {ty: 'w', k: 0}, a) !== !!want);
+  const T = [['籃球','球',0],['籃球','一顆籃球',1],['公車','車',0],['汽車','公車',0],['電視','電視遙控器',0],['遙控器','電視遙控器',1],['魚','鯨魚',0],['電腦','平板電腦',0],['荷包蛋','蛋糕',0],['手機','電話',1],['鼓','打鼓',1],['貓','貓咪',1],
+    ['貓','貓頭鷹',0],['鉛筆','原子筆',0],['書','書桌',0],['魚','鱷魚',0],['馬','河馬',0],['熊','熊貓',0],['雨傘','降落傘',0],
+    ['貓','一隻貓',1],['貓','３隻貓',1],['狗','小狗',1],['鉛筆','一枝筆',1],['書','兩本書',1],['花','一朵花',1],['愛心','一顆心',1],['手機','一支手機',1],['籃球','一顆球',0],['貓','一隻貓頭鷹',0],['船','帆船',1],['羊','綿羊',1],['雞','公雞',1],['牛','乳牛',1],['牛','牛奶',0],
+    [12,'12',1],[12,'１２',1],[12,'12格',1],[12,'第12格',1],[12,'第１２個',1],[12,'第十二格',1],[12,'2格',0],[12,'第13格',0]];   // 題目是數字＝「○○是第幾個」
+  const wrong = T.filter(([q, a, want]) => (q > 0 ? m.right({seq: '0'}, {ty: 'n', k: q - 1}, a) : m.right({seq: String(id(q))}, {ty: 'w', k: 0}, a)) !== !!want);
   if(wrong.length) bad('FE-10', f + ' 判答不符：' + wrong.map(([q, a, w]) => q + '←' + a + (w ? ' 應該算' : ' 不該算')).join('、'));
   ok(f + ' 抽題與判答 ' + T.length + ' 例');
 }

@@ -17,8 +17,9 @@ export const S = {
   offset: 0, // 伺服器時間減手機時間
   // 資料庫讀到的
   room: null, // rooms/<房號> 整包
-  entryKey: '', // 現在的入場碼（主持人才讀得到）
+  entryKey: '', // 現在的入場碼（進了房就讀得到，管理者換了會跟著變）
   lib: {}, // 實體遊戲庫
+  libErr: false, // 遊戲庫讀失敗
   // 畫面
   tab: '',
   drafts: {}, // 輸入框打到一半的字，重畫時放回去

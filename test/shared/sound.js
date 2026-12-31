@@ -9,6 +9,8 @@ export function createSound({ names, allowed = () => true, hello = null }) {
   let started = false;
   let greeting = null; // 留住這一句，免得被回收而中斷
   const bufs = {};
+  const loads = {}; // 每個音檔載好（或載不到）的時候
+  const music = {}; // 正在循環播的配樂
 
   // iOS：語音一開口、來電或通知，網頁的音效通道就會被系統打斷（state 變 interrupted／suspended），之後不一定自己接回來。
   // 所以：播之前發現沒在跑就先 resume 再播；語音念完也主動 resume；通道狀態一變就試著接回去。
@@ -19,14 +21,15 @@ export function createSound({ names, allowed = () => true, hello = null }) {
     return Promise.resolve();
   };
 
-  const load = (n) =>
-    fetch(ASSETS + 'game-sfx/' + n + '.mp3')
+  const load = (n) => {
+    loads[n] = fetch(ASSETS + 'game-sfx/' + n + '.mp3')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
       .then((b) => ctx.decodeAudioData(b))
       .then((d) => {
         bufs[n] = d;
       })
       .catch(() => {});
+  };
 
   // 要在使用者「點一下」的當下呼叫，瀏覽器才准出聲
   async function unlock() {
@@ -64,14 +67,16 @@ export function createSound({ names, allowed = () => true, hello = null }) {
     } catch (e) {}
   }
 
-  function start(n, vol) {
+  function start(n, vol, loop) {
     const s = ctx.createBufferSource();
     const g = ctx.createGain();
     g.gain.value = vol || 1;
     s.buffer = bufs[n];
+    s.loop = !!loop;
     s.connect(g);
     g.connect(ctx.destination);
     s.start();
+    return { s, g };
   }
 
   function play(n, vol) {
@@ -83,5 +88,29 @@ export function createSound({ names, allowed = () => true, hello = null }) {
     });
   }
 
-  return { unlock, play, kick };
+  // 配樂：循環播到 stop()。等音檔載好、通道接回來才開始，晚一點也沒關係
+  function loop(n, vol) {
+    stop(n);
+    if (!allowed() || !ctx) return;
+    const mine = (music[n] = {});
+    Promise.all([loads[n], kick()]).then(() => {
+      if (music[n] === mine && allowed() && bufs[n] && ctx.state === 'running')
+        Object.assign(mine, start(n, vol, true));
+    });
+  }
+
+  // 淡出停掉；還沒開始播的就不播了
+  function stop(n) {
+    const { s, g } = music[n] || {};
+    delete music[n];
+    if (!s) return;
+    try {
+      const t = ctx.currentTime;
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.8);
+      s.stop(t + 0.8);
+    } catch (e) {}
+  }
+
+  return { unlock, play, loop, stop, kick, ready: (n) => loads[n] };
 }

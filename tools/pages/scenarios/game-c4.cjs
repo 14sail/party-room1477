@@ -24,6 +24,7 @@ module.exports = async (w) => {
   await g.host.choose('[data-draft=c4b]', 't0');
   await g.host.act('c4Start');
   await g.bob.act('c4Drop', { d: 3 });
+  await w.tick(700); // 棋盤剛換 0.6 秒內，幫忙下的不收
   await g.host.act('c4Drop', { d: 3 });
   await w.snap('隊對隊');
   await g.host.sure('c4Stop');

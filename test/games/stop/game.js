@@ -15,6 +15,7 @@ import {
   players,
   plays,
   refresh,
+  role,
   sNow,
   shape,
   sure,
@@ -255,7 +256,6 @@ APPS.stop = {
     return `${h}<button class="btn go stp-btn" data-act="stpHit"${p === 'run' ? '' : ' disabled'}>停！</button>`;
   },
   tv() {
-    seen = '';
     return '<div class="fc-page fc-stp"><p class="stp-tg"></p><p class="stp-n"></p><p class="stp-sub"></p><div class="stp-box"></div></div>';
   },
   update() {
@@ -283,27 +283,30 @@ APPS.stop = {
       box.dataset.k = k;
       box.innerHTML = p === 'open' ? resultHtml(s, true) : '';
     }
-    // 聲音：倒數每秒一聲、開始鈴聲、看得到數字時每秒一聲、有人按、揭曉
-    const sk = `${p}|${num}|${n}`;
-    if (seen && sk !== seen) {
-      const [pp, pn, pc] = seen.split('|');
-      if (p === 'cd' && num !== pn) Sfx.play('tap');
-      else if (p === 'run' && pp === 'cd') Sfx.play('bell');
-      else if (p === 'run' && num !== pn && num !== '?') Sfx.play('tap', 0.5);
-      if (p === 'run' && String(n) !== pc && pc !== undefined && pp === 'run') Sfx.play('ding', 0.6);
-      if (p === 'open' && pp !== 'open') Sfx.play('fanfare');
-    }
-    seen = sk;
   },
   sound() {},
 };
 
-let seen = '';
+// 聲音：倒數每秒一聲、開始鈴聲、看得到數字時每秒一聲、有人按、揭曉。跟著階段走，切到一半才進來的不補播
+let heard = null;
+function listen(s, p) {
+  const now = { p, num: bigNum(s), n: Object.keys(s.hit || {}).length };
+  const was = heard;
+  heard = now;
+  if (!was || (role() === 'tv' && !$focus.querySelector('.fc-stp'))) return;
+  if (p === 'cd' && now.num !== was.num) Sfx.play('tap');
+  else if (p === 'run' && was.p === 'cd') Sfx.play('bell');
+  else if (p === 'run' && now.num !== was.num && now.num !== '?') Sfx.play('tap', 0.5);
+  if (p === 'run' && was.p === 'run' && now.n !== was.n) Sfx.play('ding', 0.6);
+  if (p === 'open' && was.p !== 'open') Sfx.play('fanfare');
+}
+
 let lastPhase = '';
 // 每 0.1 秒：電視跟著跳；手機與主持人只換大數字，階段變了才整頁重畫
 whilePlaying('stop', 100, () => {
   const s = st();
   const p = stage(s);
+  listen(s, p);
   document.querySelectorAll('#app .stp-live').forEach((el) => {
     const v = bigNum(s);
     if (el.textContent !== v) el.textContent = v;
@@ -325,7 +328,7 @@ document.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   b.disabled = true;
   b.textContent = '按了！';
-  write({ [`play/stop/hit/${S.uid}`]: { p: pid, ms: Math.round(t - s.st) } });
+  write({ [`play/stop/hit/${S.uid}`]: { p: pid, ms: Math.round(t - s.st), st: s.st } });
 });
 
 APP_ACT.stpHit = () => false;

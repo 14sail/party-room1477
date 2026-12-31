@@ -9,7 +9,6 @@ module.exports = async (w) => {
     await w.edit((d) => (d.rooms[ROOM].joined[name] = 'abcdefghij'));
     const d = await openPlayer(w, name);
     await d.act('iam', { id: pid });
-    await d.act('avDone');
     await d.tap('[data-tab=game]');
     return d;
   };

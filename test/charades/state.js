@@ -47,6 +47,9 @@ export function phaseOf(x) {
   return t < CD ? 'cd' : x.en || t >= CD + (x.len || 180) * 1000 ? 'end' : 'run';
 }
 
+// 時間剛到的那一下多半是還在按「答對」：同一個位置的「再一局」先不收 1 秒
+export const justEnded = (x) => phaseOf(x) === 'end' && sNow() - (x.en || x.st + CD + (x.len || 180) * 1000) < 1000;
+
 export const left = (x) => Math.max(0, CD + (x.len || 180) * 1000 - (sNow() - x.st));
 export const digit = (x) => Math.max(1, Math.ceil((CD - (sNow() - x.st)) / 1000));
 

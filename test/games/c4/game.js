@@ -6,7 +6,9 @@ import {
   S,
   Sfx,
   askBtn,
+  base,
   capOnly,
+  db,
   hostPlays,
   info,
   members,
@@ -20,19 +22,21 @@ import {
   sure,
   team,
   teamName,
+  teamOf,
   teamPlay,
   teams,
-  tx,
   whyNot,
   write,
 } from '../../room/api.js';
 
-import { esc, toast } from '../../shared/util.js';
+import { ref, runTransaction } from '../../shared/firebase.js';
+import { esc, sleep, toast } from '../../shared/util.js';
 import about from './info.js';
 import { ICON } from '../../shared/icons.js';
 
 const W = 7;
 const Hh = 6;
+const TWICE = 600; // 棋盤剛換這麼短的時間內，同一支手機再點當作連點
 const st = () => plays().c4 || {};
 const sides = (c) => (c.sides ? [c.sides[0], c.sides[1]] : []);
 
@@ -112,6 +116,17 @@ const helpText = (c) => {
   return m ? `${esc(nameOf(m))} 還沒選名字，你幫忙下` : '這邊沒有人，你幫忙下';
 };
 
+// 為什麼不能按：看這一局開始時定下來的打法，不看現在的設定
+const why = (c) => {
+  if (!c.b) return whyNot();
+  const me = myPid();
+  const isTeam = sides(c)[0].k === 't';
+  const side = sides(c).find((x) => x.id === (isTeam ? teamOf(me) : me));
+  if (!side) return me && (!isTeam || teamOf(me)) ? '' : whyNot();
+  const { cap } = (isTeam && c.how === 'cap' && team(side.id)) || {};
+  return cap && cap !== me && teamOf(cap) === side.id ? `這一場由小隊長${nameOf(cap)}按` : '';
+};
+
 // 選好的兩邊。沒選過就用上一局的；隊伍玩而且剛好兩隊就是這兩隊
 function pair() {
   const isTeam = teamPlay();
@@ -144,7 +159,19 @@ function syncWho() {
   synced = k;
   write({ 'play/c4/who': by });
 }
+// 現在是哪一手。下棋時記住，寫進去前對一次，慢一步的就不算
+const handOf = (c) => `${c.t}:${c.b}`;
+let hand = { k: '', at: 0 };
+let dropped = ''; // 這支手機剛下完的那一手
+
+// 聲音不靠投影：沒電視時主持人手機也要出聲。剛進來的不補播
 let lastSeen = null;
+function listen(c) {
+  const was = lastSeen;
+  lastSeen = c.b || '';
+  if (was === null || !c.b || c.b === was || (role() === 'tv' && !$focus.querySelector('.fc-c4'))) return;
+  Sfx.play(c.win ? (c.win === 'd' ? 'bell' : 'fanfare') : 'tap');
+}
 APPS.c4 = {
   ...about,
   go: ['c4Start'], // 按了這些，電視就切到遊戲畫面
@@ -192,8 +219,7 @@ APPS.c4 = {
     const c = st();
     const mine = myTurn(c);
     const can = canDrop(c);
-    const why = c.win ? '' : whyNot();
-    const note = mine ? '' : can ? helpText(c) : esc(why);
+    const note = mine ? '' : can ? helpText(c) : c.win ? '' : esc(why(c));
     const noteHtml = note ? `<p class="soft small" style="text-align:center">${note}</p>` : '';
     if (!c.b)
       return `<p class="soft" style="margin-top:var(--space-md)">${
@@ -204,7 +230,6 @@ APPS.c4 = {
     }</p>${noteHtml}<div class="c4wrap">${boardHtml(c, c.win ? '' : colBtns(c, can))}</div>`;
   },
   tv() {
-    lastSeen = null;
     return '<div class="fc-page fc-c4"><p class="vs"></p><div class="c4box"></div><p class="turn"></p></div>';
   },
   update() {
@@ -224,12 +249,12 @@ APPS.c4 = {
       .join('<span>vs</span>');
     page.querySelector('.c4box').innerHTML = c.b ? boardHtml(c) : '';
     page.querySelector('.turn').innerHTML = status(c);
-    if (lastSeen !== null && c.b !== lastSeen) Sfx.play(c.win ? (c.win === 'd' ? 'bell' : 'fanfare') : 'tap');
-    lastSeen = c.b || '';
   },
   sound() {},
   // 棋子用兩邊自己的顏色：隊伍用隊色，人對人用紅黃
   onRoom() {
+    if (handOf(st()) !== hand.k) hand = { k: handOf(st()), at: Date.now() };
+    listen(st());
     syncWho();
     const TC = ['var(--color-crt-r)', 'var(--color-crt-b)', 'var(--color-crt-g)', 'var(--color-accent-2)'];
     const sds = sides(st());
@@ -277,10 +302,17 @@ APP_ACT.c4Start = () => {
   return write({ 'play/c4': c });
 };
 
-APP_ACT.c4Drop = (d) => {
+APP_ACT.c4Drop = async (d) => {
   const col = Number(d.d);
-  return tx('play/c4', (c) => {
-    if (!c.b || c.win) return undefined;
+  const now = handOf(st()); // 按下時看到的那一手
+  // 連點的第二下不算。對手剛下完就換我，馬上按可以
+  if (Date.now() - hand.at < TWICE && (now === dropped || !myTurn(st()))) return false;
+  if (!S.online || info().open === false) return write({}); // 讓它說為什麼不能存
+  let gone = false; // 這一手已經被別人下了：安靜取消，所以不用 tx()，它沒寫成一律跳「沒存成功」
+  const drop = (x) => {
+    const c = x || {};
+    gone = handOf(c) !== now;
+    if (gone || !c.b || c.win) return undefined;
     const s = c.turn || 0;
     const mover = moverOf(c, s);
     if (!canDrop(c)) return undefined;
@@ -308,8 +340,23 @@ APP_ACT.c4Drop = (d) => {
       const m = moverOf(n, 1 - s);
       n.who = (player(m) || {}).by || '';
     }
+    dropped = handOf(n);
     return n;
+  };
+  let late = false;
+  const job = runTransaction(ref(db, `${base()}/play/c4`), drop)
+    .then((r) => r.committed || gone)
+    .catch((e) => {
+      if (handOf(st()) !== now) return true; // 換人了，規則才不收
+      console.error('c4 drop', e);
+      return false;
+    });
+  job.then((ok) => {
+    if (!ok) toast(late ? '剛才有一筆沒存成功' : '沒存成功，再試一次');
   });
+  late = await Promise.race([job.then(() => false), sleep(4000).then(() => true)]);
+  if (late) toast('網路慢，連上後會補存');
+  return true;
 };
 
 sure.c4Stop = () => write({ 'play/c4': null }, '已取消');

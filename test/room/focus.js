@@ -2,14 +2,14 @@
 import { $focus, $pop } from './page.js';
 import { esc, fit } from '../shared/util.js';
 import { BARS, ICON } from '../shared/icons.js';
-import { artOf, avOf, shape } from './look.js';
+import { artOf, avOf, shape, teamsFit } from './look.js';
 import { qrSvg } from '../shared/qr.js';
 import { Sfx } from './sound.js';
 import { S } from './state.js';
 import { cur, fc, hasTeams, info, myPid, playerUrl, players, ranked, rankedTeams, role, team, teams } from './data.js';
 import { curApp, curItem, curMode, isScreen } from './catalog.js';
 import { giftFocus } from './gift.js';
-import { drawFocus } from './draw.js';
+import { drawDone, drawFocus, drawSound } from './draw.js';
 
 let fcShown = '';
 let fcUpd = null;
@@ -33,7 +33,8 @@ function focusMode() {
     myPid() &&
     (f.pull || !info().tv) &&
     String(f.t) !== S.leftFocus &&
-    !(f.p === 'game' && ownView())
+    !(f.p === 'game' && ownView()) &&
+    !(f.p === 'draw' && $focus.hidden && drawDone()) // 演完才選名字、重新整理的，不用再看結果
   )
     return 'show'; // 要用手機操作的遊戲不蓋住，玩家直接在遊戲分頁玩
   return '';
@@ -59,6 +60,7 @@ function applyTheme() {
 
 export function renderFocus() {
   applyTheme();
+  drawSound();
   const m = focusMode();
   if (!m) {
     if (!$focus.hidden) {
@@ -101,6 +103,13 @@ export function renderFocus() {
   }
   if (fcUpd) fcUpd();
 }
+
+// 字型慢慢載進來，字寬會變，量過的要重量
+export const sized = () =>
+  `${innerWidth}x${innerHeight}:${[...document.fonts].filter((x) => x.status === 'loaded').length}`;
+document.fonts.addEventListener('loadingdone', () => {
+  if (fcUpd) fcUpd();
+});
 
 let timers = [];
 export const later = (ms, fn) => timers.push(setTimeout(fn, ms));
@@ -181,44 +190,33 @@ function buildFocus(f) {
     )}</h2><div class="fc-mini" style="width:100%"></div></div>`,
     update() {
       const el = $focus.querySelector('.fc-mini');
-      if (el)
-        el.innerHTML = hasTeams()
-          ? `<div class="fb-teams" style="--n:${teams().length}">${rankedTeams()
-              .map(
-                (t) =>
-                  `<div class="fb-team tc${t.o}${t.lead ? ' lead' : ''}"><p class="tn">${shape(t.o)}${esc(
-                    t.n,
-                  )}</p><p class="score">${t.s}</p></div>`,
-              )
-              .join('')}</div>`
-          : '';
+      if (el) el.innerHTML = hasTeams() ? teamsFocusHtml() : '';
     },
   };
 }
 
+const teamsFocusHtml = () =>
+  `<div class="fb-teams" style="--n:${teams().length};${teamsFit()}">${rankedTeams()
+    .map(
+      (t) =>
+        `<div class="fb-team tc${t.o}${t.lead ? ' lead' : ''}"><p class="tn">${shape(t.o)}<span class="cut">${esc(
+          t.n,
+        )}</span></p><p class="score">${t.s}</p></div>`,
+    )
+    .join('')}</div>`;
+
 function boardFocusHtml() {
   const list = ranked();
   const n = list.length;
-  const cols = n > 20 ? 3 : n > 8 ? 2 : 1;
+  const cols = innerWidth < innerHeight ? 1 : n > 20 ? 3 : n > 8 ? 2 : 1;
   const rows = Math.max(4, Math.ceil(n / cols));
   const top = n > 1 && list[0].s !== list[n - 1].s ? list[0].s : null;
-  return `${
-    hasTeams()
-      ? `<div class="fb-teams" style="--n:${teams().length}">${rankedTeams()
-          .map(
-            (t) =>
-              `<div class="fb-team tc${t.o}${t.lead ? ' lead' : ''}"><p class="tn">${shape(t.o)}${esc(
-                t.n,
-              )}</p><p class="score">${t.s}</p></div>`,
-          )
-          .join('')}</div>`
-      : '<p class="fc-title">計分榜</p>'
-  }<ol class="fb-list" style="--cols:${cols};--rows:${rows}">${list
+  return `${hasTeams() ? teamsFocusHtml() : '<p class="fc-title">計分榜</p>'}<ol class="fb-list" style="--cols:${cols};--rows:${rows}">${list
     .map((p) => {
       const t = team(p.team);
       return `<li class="${p.s === top ? 'lead' : ''}"><span class="rk">${p.rank}</span><span class="nm">${
         t ? `<span class="tc${t.o}">${shape(t.o)}</span>` : ''
-      }${avOf(p.id)}${esc(p.n)}</span><span class="sc">${p.s}</span></li>`;
+      }${avOf(p.id)}<span class="cut">${esc(p.n)}</span></span><span class="sc">${p.s}</span></li>`;
     })
     .join('')}</ol>`;
 }

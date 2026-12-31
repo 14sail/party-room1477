@@ -1,6 +1,6 @@
 // 按鈕（act）、要按兩下的按鈕（sure）、欄位改變（change）、表單（form）要做的事。
 import { ref, runTransaction, set, update } from '../shared/firebase.js';
-import { base, db, newId, save, write } from './db.js';
+import { base, db, newId, save, tx, write } from './db.js';
 import { CHARS, charsOn } from '../shared/chars.js';
 import { $, copyText, rand, shuffle, store, toast } from '../shared/util.js';
 import { S, params } from './state.js';
@@ -36,7 +36,7 @@ import {
   teams,
 } from './data.js';
 
-import { clearPlay, curApp, curItem, curTo, itemOf, lineup } from './catalog.js';
+import { clearPlay, curApp, curItem, curTo, itemOf, lineupIds } from './catalog.js';
 import { enter } from './enter.js';
 import { render } from './render.js';
 import { renderFocus } from './focus.js';
@@ -108,7 +108,7 @@ export const act = {
       w[`players/${mine}/by`] = null;
       w[`players/${mine}/av`] = null;
     }
-    const ok = await write(w);
+    const ok = await write(w, '', '有人選了');
     if (ok) {
       S.nameOpen = false;
       if (mine !== d.id) {
@@ -116,7 +116,7 @@ export const act = {
         S.avNew = !curItem();
       }
       if (S.sheet) return;
-      S.tab = role() === 'host' ? 'game' : 'score';
+      S.tab = role() === 'host' || cur() ? 'game' : 'score';
       scrollTo(0, 0);
     }
   },
@@ -217,24 +217,23 @@ export const act = {
       });
     }
   },
+  // 清單照資料庫裡的改、認遊戲不認第幾個：兩位主持人同時改不互蓋，遊戲庫沒讀到的也留著
   async addGame(d) {
-    const l = lineup();
-    if (l.includes(d.id)) return;
     if (S.libOpen === null) S.libOpen = true; // 正在挑遊戲，加了第一個也不要突然收起來
-    await write({ lineup: Object.fromEntries(l.concat(d.id).map((k, i) => [i, k])) });
+    await tx('lineup', (v) => [...new Set(lineupIds(v).concat(d.id))]);
   },
   async moveGame(d) {
-    const l = lineup();
-    const i = Number(d.id);
-    const j = i + Number(d.d);
-    if (j < 0 || j >= l.length) return;
-    [l[i], l[j]] = [l[j], l[i]];
-    await write({ lineup: Object.fromEntries(l.map((k, n) => [n, k])) });
+    await tx('lineup', (v) => {
+      const l = lineupIds(v);
+      const i = l.indexOf(d.id);
+      let j = i + Number(d.d);
+      while (l[j] && !itemOf(l[j])) j += Number(d.d); // 跳過畫面上看不到的
+      if (i >= 0 && l[j]) [l[i], l[j]] = [l[j], l[i]];
+      return l;
+    });
   },
   async dropGame(d) {
-    const l = lineup();
-    l.splice(Number(d.id), 1);
-    await write({ lineup: l.length ? Object.fromEntries(l.map((k, n) => [n, k])) : null });
+    await tx('lineup', (v) => lineupIds(v).filter((k) => k !== d.id));
   },
   async startGame(d) {
     const it = itemOf(d.id);
@@ -245,13 +244,15 @@ export const act = {
     S.setOpen = null;
     S.linesOpen = false;
     if (hostPlays()) scrollTo(0, 0);
-    // 開始只是換成這個遊戲；說明要主持人自己按「播放說明」。電視正在放上一個遊戲的說明或畫面就先退回計分榜
+    // 開始只是換成這個遊戲；說明要主持人自己按「播放說明」。電視正在放上一個遊戲的說明或畫面就先退回計分榜；
+    // 沒電視時投影會蓋住玩家手機：換成這個遊戲的畫面，沒有畫面的實體遊戲就停止投影
     const f = fc();
     const w = { 'show/cur': { g: d.id, t: Date.now() } };
     // 換成另一個遊戲：那個遊戲上一次留下的進度一起清掉（同一個遊戲正在進行就不動）
     if (it.app && !(cur() && cur().g === d.id))
       Object.assign(w, clearPlay(it.app), { [`show/set/${d.id}/paid`]: null });
-    if (f && (f.p === 'intro' || f.p === 'game')) w.focus = { p: 'board', t: Date.now(), x: '', pull: !!f.pull };
+    if (f && !info().tv) w.focus = it.app ? { p: 'game', t: Date.now(), x: '', pull: true } : null;
+    else if (f && (f.p === 'intro' || f.p === 'game')) w.focus = { p: 'board', t: Date.now(), x: '', pull: !!f.pull };
     await write(w);
   },
   async setMode(d) {
@@ -554,7 +555,22 @@ async function addScore(keys, d) {
   const at = Math.round(sNow());
   const w = {};
   keys.forEach((k) => {
-    w[`log/${newId('log')}`] = { to: k.slice(2), k: k[0], d, at, ...(g ? { g: g.slice(0, 40) } : {}) };
+    const to = k.slice(2);
+    w[`log/${newId('log')}`] = {
+      to,
+      k: k[0],
+      d,
+      at,
+      ...(g ? { g: g.slice(0, 40) } : {}),
+      // 當時的隊員；隊伍沒有人就存空字串，才不會被當成舊資料
+      ...(k[0] === 't'
+        ? {
+            m: members(to)
+              .map((p) => p.id)
+              .join(','),
+          }
+        : {}),
+    };
   });
   if (!r || settled(r.key) || !paysWin(r, keys, d)) return write(w);
   // 這個結果第一次加給贏家：先搶到再寫分數，兩位主持人同時按只會加一次
@@ -600,9 +616,8 @@ async function addMany(d, keys = picked()) {
   return ok;
 }
 
-// 按了開始：接電視時電視一律切到遊戲畫面（不管原本在計分榜、QR 或說明）；沒電視時把說明或計分榜換成遊戲，不然會蓋住玩家手機
+// 按了開始：接電視時電視一律切到遊戲畫面（不管原本在計分榜、QR 或說明）；沒電視時正在投影別的也換成遊戲，不然會蓋住玩家手機
 export const introToGame = () => {
   const f = fc();
-  if (info().tv) return f && f.p === 'game' ? null : act.fcGo({ id: 'game' });
-  return f && (f.p === 'intro' || f.p === 'board') ? write({ focus: { ...f, p: 'game', t: Date.now() } }) : null;
+  return (f ? f.p === 'game' : !info().tv) ? null : act.fcGo({ id: 'game' });
 };

@@ -14,6 +14,27 @@ body.has-bar{ --c4-vh:1vh; }
 @supports (height:100svh){ body.has-bar{ --c4-vh:1svh; } }
 body.has-bar #app :is(.c4,.c4cols){ --cell:min(calc((100vw - 2 * var(--space-md) - 6 * 4px - 16px) / 7),56px,max(44px,calc((100 * var(--c4-vh) - 430px) / 6))); }
 body.has-bar .c4wrap{ margin-top:var(--space-xs); }
+/* 玩家的小手機：標題讓給棋盤 */
+@media (max-height:660px){
+  body:has(#app .c4wrap) .mast:not(:has(.invite:not([hidden]))),body:not(.has-bar):has(#app .c4wrap) .game-title{ display:none; }
+  body:not(.has-bar):has(#app .c4wrap) main{ padding-top:var(--space-xs); }
+}
+/* 橫放：左邊一整排是棋盤，其他排在右邊。一行一樣寬，只把棋子縮矮；整行都能點，所以還是按得準。
+   只主持的人（.gm）照舊往下捲 */
+@media (max-height:480px) and (orientation:landscape){
+  body:has(#app .c4wrap) main,body.has-bar:has(.c4wrap) #app{ padding-top:4px; }
+  :is(#app,.play):has(> .c4wrap){ --rest:145px; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:repeat(9,auto) 1fr; gap:0 var(--space-md); }
+  .has-bar :is(#app,.play):has(> .c4wrap){ --rest:calc(213px + env(safe-area-inset-bottom)); }
+  :is(#app,.play):has(> .c4wrap) > *{ grid-column:2; }
+  :is(#app,.play) > .c4wrap{ --disc:clamp(24px,calc((100vh - var(--rest)) / 6),48px); grid-area:1 / 1 / span 10; align-self:start; margin-top:0; }
+  @supports (height:100svh){ :is(#app,.play) > .c4wrap{ --disc:clamp(24px,calc((100svh - var(--rest)) / 6),48px); } }
+  body :is(#app,.play) > .c4wrap > :is(.c4,.c4cols){ --cell:48px; }
+  :is(#app,.play) > .c4wrap .c4cols{ margin-bottom:4px; }
+  :is(#app,.play) > .c4wrap .c4cols .btn{ min-height:44px; }
+  :is(#app,.play) > .c4wrap .c4 i{ position:relative; justify-self:center; width:var(--disc); }
+  :is(#app,.play) > .c4wrap .c4 i::after{ content:""; position:absolute; inset:-2px calc((var(--disc) - var(--cell)) / 2 - 2px); }
+  body.has-bar:has(.c4wrap) .host-tag{ left:auto; right:max(var(--space-md),env(safe-area-inset-right)); }
+}
 .disc{ display:inline-block; width:1em; height:1em; border-radius:50%; vertical-align:-.12em; }
 .disc.s0{ background:var(--c0,var(--color-crt-r)); }
 .disc.s1{ background:var(--c1,var(--color-accent-2)); }

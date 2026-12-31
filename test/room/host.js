@@ -206,6 +206,7 @@ export function hostGameView() {
   const c = cur();
   const it = curItem();
   const line = lineup();
+  const hold = idleNow(curApp()) ? '' : '確定換'; // 玩到一半換遊戲會清掉進度，要按兩下
   let h = '';
   if (it) S.avNew = false;
   if (hostPlays()) {
@@ -226,11 +227,13 @@ export function hostGameView() {
   h += `<section><div class="head"><h2>這場的遊戲</h2><span class="soft small">${
     line.length ? `${line.length} 個` : ''
   }</span>${helpBtn()}</div>`;
+  if (S.libErr) h += '<p class="banner">讀不到遊戲庫，重新整理再試</p>';
   if (!line.length) h += '<p class="soft">還沒加遊戲，從遊戲庫按「加入」。</p>';
   h += `<ol class="lineup">${line
     .map((k, i) => {
       const g = itemOf(k);
       const on = c && c.g === k;
+      const asked = hold && S.asking === `startGame${k}${hold}`;
       return `<li class="item${on ? ' cur' : ''}"><span class="who"><b>${esc(g.name)}</b><span class="soft small">${[
         KIND[kindOf(g)],
       ]
@@ -238,10 +241,12 @@ export function hostGameView() {
         .join('・')}</span></span>${
         on
           ? '<span class="tag on">進行中</span>'
-          : `<button class="btn sm go" data-act="startGame" data-id="${esc(k)}">${ICON.play}開始</button>`
-      }<span class="ord"><button class="btn" data-act="moveGame" data-d="-1" data-id="${i}" aria-label="往前"${
+          : `<button class="btn sm ${asked ? 'warn' : 'go'}" data-act="startGame" data-id="${esc(k)}"${
+              hold ? ` data-hold="${hold}"` : ''
+            }>${asked ? hold : `${ICON.play}開始`}</button>`
+      }<span class="ord"><button class="btn" data-act="moveGame" data-d="-1" data-id="${esc(k)}" aria-label="往前"${
         i ? '' : ' disabled'
-      }>${ICON.up}</button><button class="btn" data-act="dropGame" data-id="${i}" aria-label="移除">${
+      }>${ICON.up}</button><button class="btn" data-act="dropGame" data-id="${esc(k)}" aria-label="移除">${
         ICON.x
       }</button></span></li>`;
     })

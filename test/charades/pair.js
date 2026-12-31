@@ -108,6 +108,13 @@ export async function tvStart(fresh) {
 
 export async function ctlJoin(c, solo) {
   S.joinErr = '';
+  if (!S.uid) {
+    // 還沒登入好就按了：先顯示「連線中」，登入完 main.js 會再叫一次
+    S.mode = 'ctl';
+    S.code = c;
+    render();
+    return;
+  }
   try {
     if (solo) {
       for (let i = 0; i < 10 && !c; i++) {

@@ -56,7 +56,6 @@ module.exports = async (w) => {
   };
   g = await again(five);
   const dan = await w.open('dan', 'room.html?r=PARTY2&k=abcdefghij', { user: { uid: 'dan', isAnonymous: true } });
-  await dan.act('avDone');
   await dan.tap('[data-tab=game]');
   await g.host.act('setMode', { id: 'team' });
   await dan.sees('你還沒有隊伍');
@@ -124,9 +123,17 @@ module.exports = async (w) => {
 
   // 沒電視
   g = await again({}, { solo: true, noTv: true });
+  await g.host.tap('#sound');
   await start(g);
   await g.ann.act('stpHit');
+  same(g.play().hit.ann.st, g.play().st, '記下是哪一局按的');
   await g.host.act('stpOpen');
+  // 聲音從主持人手機出：倒數、開始、有人按、揭曉；玩家手機安靜
+  const heard = (d) => d.page.evaluate(() => window.__heard.splice(0).join());
+  const all = await heard(g.host);
+  for (const x of ['tap', 'bell', 'ding', 'fanfare']) if (!all.includes(x)) throw new Error('主持人手機沒有聲音：' + x);
+  same(all.split('bell').length, 2, '開始只響一聲');
+  if (await heard(g.ann)) throw new Error('玩家手機不該有聲音');
   await g.bob.sees('小安', '差');
   await w.snap('沒電視揭曉');
   await endGame(w, g);

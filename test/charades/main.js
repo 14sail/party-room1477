@@ -34,7 +34,8 @@ onAuthStateChanged(auth, async (u) => {
   }
   if (S.uid === u.uid) return;
   S.uid = u.uid;
-  if (S.mode === 'ctl') ctlJoin(S.code, false);
+  if (S.mode === 'ctl')
+    ctlJoin(S.code, !S.code); // 沒有代碼就是「自己玩」
   else if (S.mode === 'tv') tvStart(false);
   else render();
 });

@@ -11,7 +11,10 @@ const again = async (w) => {
 };
 const next = (d) => d.tap('.next .go');
 const canDrop = (d) => d.page.locator('[data-act=c4Drop]:not(:disabled)').count();
-const drop = (d, col) => d.act('c4Drop', { d: col });
+const drop = async (d, col) => {
+  await d.world.tick(700); // 棋盤剛換 0.6 秒內，幫忙下的不收
+  await d.act('c4Drop', { d: col });
+};
 
 module.exports = async (w) => {
   // 不分隊、沒電視：手機輪流下，再一局沿用同兩個人

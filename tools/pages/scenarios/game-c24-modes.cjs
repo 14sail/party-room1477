@@ -142,4 +142,43 @@ module.exports = async (w) => {
   await g.bob.sees('全部解答');
   await winner(g.host, 'p:p1');
   await next(g.host, '下一題');
+
+  // 沒電視：聲音從主持人手機出；按過的手機換了名字也不能再按
+  const heard = (d) => d.page.evaluate(() => window.__heard.splice(0).join());
+  const same = (got, ok, what) => {
+    if (got !== ok) throw new Error(`${what}：要「${ok}」，現在是「${got}」`);
+  };
+  for (const noTv of [true, false]) {
+    g = await again({}, { noTv, solo: true });
+    if (noTv) await g.host.tap('#sound');
+    const out = noTv ? g.host : g.tv;
+    await next(g.host, '出題');
+    await next(g.host, '開始');
+    await heard(out);
+    await w.tick(3200);
+    same(await heard(out), 'tap.mp3,tap.mp3,whoosh.mp3', '倒數的聲音');
+    await g.ann.act('c24Buzz');
+    await w.tick(300);
+    same(await heard(out), 'ding.mp3', '第一個想到');
+    await w.edit((d) => {
+      const p = d.rooms.PARTY2.players;
+      delete p.p1.by;
+      Object.assign(p.p3, { by: 'ann', av: 'EggBoy' });
+    });
+    await g.ann.tap('[data-tab=game]');
+    await g.ann.sees('這支手機按過了');
+    await count(g.ann, '[data-act=c24Buzz]', 0);
+    if (noTv) {
+      await g.host.page.reload();
+      await w.tick(1000);
+      await g.host.tap('[data-tab=game]');
+      await w.tick(500);
+      same(/whoosh|ding/.test(await heard(g.host)), false, '重新整理補播');
+    }
+    await next(g.host, '公布解答');
+    await w.tick(300);
+    same(await heard(out), 'sparkle.mp3', '公布的聲音');
+    same(await heard(g.bob), '', '玩家手機安靜');
+    if (!noTv) same(await heard(g.host), '', '有電視時主持人手機安靜');
+  }
 };

@@ -56,10 +56,12 @@ function scores() {
     ts[t.id] = 0;
   });
   logs().forEach((l) => {
-    if (l.k === 't' && ts[l.to] !== undefined) {
-      ts[l.to] += l.d;
+    if (l.k === 't') {
+      if (ts[l.to] !== undefined) ts[l.to] += l.d;
+      // m 是加分當時的隊員，之後換隊也跟著人走；舊資料沒有 m，照現在的隊員（隊伍還在才算）
+      const then = l.m === undefined ? null : l.m.split(',');
       players().forEach((p) => {
-        if (p.team === l.to) ps[p.id] += l.d;
+        if (then ? then.includes(p.id) : p.team === l.to && ts[l.to] !== undefined) ps[p.id] += l.d;
       });
     }
     if (l.k === 'p' && ps[l.to] !== undefined) {
@@ -97,7 +99,7 @@ export const cur = () => ((S.room && S.room.show) || {}).cur || null;
 export const fc = () => (S.room && S.room.focus && S.room.focus.p ? S.room.focus : null);
 export const plays = () => (S.room && S.room.play) || {};
 
-// 主持人讀得到 roomKeys；電視與玩家用自己進來時網址上那組
+// 用最新的入場碼；讀不到就用自己進來時網址上那組
 export const playerUrl = () =>
   S.entryKey || ENTRY_KEY ? `${location.origin + location.pathname}?r=${S.code}&k=${S.entryKey || ENTRY_KEY}` : '';
 export const hostPlays = () => !!(((S.room && S.room.hosts) || {})[S.uid] || {}).play;

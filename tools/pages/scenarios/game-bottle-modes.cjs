@@ -105,4 +105,85 @@ module.exports = async (w) => {
     await g.ann.sees('凱西 推', '下一個：David');
     await w.snap(noTv ? '下場玩沒電視' : '下場玩');
   }
+
+  // 品項：預設五樣電視放得下；打了沒按「存」就按下一步，先存再繼續
+  await again(w);
+  g = await startGame(w, 'bottle', {}, { solo: true });
+  await g.tv.sees('瓶蓋', '胡椒罐', '寶特瓶', '杯墊', '面紙包');
+  await next(g.host);
+  for (const [width, height] of [
+    [1920, 1080],
+    [1280, 720],
+    [375, 667],
+  ]) {
+    await g.tv.page.setViewportSize({ width, height });
+    const cut = await g.tv.page.evaluate(() => {
+      const reel = document.querySelector('.bt-reel');
+      const span = reel.querySelector('span');
+      span.textContent = '胡椒罐';
+      reel.style.setProperty('--fit', 3);
+      return [...document.querySelectorAll('.bt > *,.bt li,.bt-reel span')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+      });
+    });
+    if (cut) throw new Error('電視放不下預設品項 ' + width);
+  }
+  await w.snap('預設品項');
+  await again(w);
+  g = await startGame(w, 'bottle', {}, { solo: true });
+  await g.host.type('[data-draft=items]', '只有一樣');
+  await next(g.host);
+  await g.host.sees('至少兩樣');
+  want(g.play().who, undefined, '一樣不能開始');
+  await g.host.type('[data-draft=items]', '水瓶、可樂 茶');
+  await next(g.host);
+  want(g.play().items, '水瓶 可樂 茶', '選人時自動存');
+  want(g.play().who, 'p1', '存完繼續選人');
+  await next(g.host);
+  await w.tick(3000);
+  await g.tv.sees(['水瓶', '可樂', '茶'][g.play().i]);
+  // 沒改過的欄位跟著資料庫：另一位主持人改了，不能被蓋回去
+  await w.edit((d) => (d.rooms.PARTY2.play.bottle.items = '甲 乙'));
+  await next(g.host);
+  await next(g.host);
+  want(g.play().items, '甲 乙', '沒改過不能蓋掉別人的');
+  await w.tick(3000);
+  // 抽完改了再按「再抽」：抽的是新的那幾樣
+  if (!(await g.host.page.locator('[data-draft=items]').count())) await g.host.act('setToggle');
+  await g.host.type('[data-draft=items]', '丙 丁 戊 己');
+  await g.host.act('btSpin');
+  want(g.play().items, '丙 丁 戊 己', '抽的時候自動存');
+  await w.tick(3000);
+  await g.tv.sees(['丙', '丁', '戊', '己'][g.play().i]);
+
+  // 聲音：沒電視從主持人手機出，轉到一半重新整理不補播；有電視只從電視出一次
+  const heard = (d) => d.page.evaluate(() => window.__heard.splice(0).join());
+  await again(w);
+  g = await startGame(w, 'bottle', {}, { solo: true, noTv: true });
+  await g.host.tap('#sound');
+  await next(g.host);
+  await heard(g.host);
+  await next(g.host);
+  want(await heard(g.host), 'roll.mp3', '沒電視開始轉');
+  await g.host.act('watch'); // 在自己手機上看投影，不能播兩次
+  await w.tick(3000);
+  want(await heard(g.host), 'boom.mp3', '沒電視停下來');
+  want(await heard(g.ann), '', '玩家手機安靜');
+  await g.host.tap('[data-fc=close]');
+  await next(g.host);
+  await next(g.host);
+  await g.host.page.reload();
+  await w.tick(500);
+  await g.host.tap('[data-tab=game]');
+  await w.tick(3000);
+  want(/roll|boom/.test(await heard(g.host)), false, '重新整理補播');
+  await again(w);
+  g = await startGame(w, 'bottle', {}, { solo: true });
+  await next(g.host);
+  await heard(g.tv);
+  await next(g.host);
+  await w.tick(3000);
+  want(await heard(g.tv), 'boom.mp3', '電視的聲音'); // 測試開著「減少動態」，電視直接停、不轉
+  want(await heard(g.host), '', '有電視時主持人手機安靜');
 };

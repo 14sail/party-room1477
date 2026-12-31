@@ -182,11 +182,13 @@ $invite.addEventListener('click', () => {
 $sound.addEventListener('click', async () => {
   S.hostSound = !S.hostSound;
   store.set('room-sound', S.hostSound ? '1' : null);
+  render();
+  renderFocus(); // 關掉時配樂也停
   if (S.hostSound) {
     await Sfx.unlock();
+    await Sfx.ready('ding'); // 第一次打開，音檔還在載
     Sfx.play('ding');
   }
-  render();
 });
 
 document.addEventListener(

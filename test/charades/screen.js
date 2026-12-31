@@ -14,6 +14,15 @@ export async function goBig() {
   keepAwake();
 }
 
+// 音效通道可能被系統打斷：每次點都再解鎖
+document.addEventListener(
+  'click',
+  () => {
+    if (S.mode === 'tv') Sfx.unlock();
+  },
+  true,
+);
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && S.mode === 'tv') keepAwake();
 });

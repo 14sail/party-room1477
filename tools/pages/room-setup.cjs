@@ -21,7 +21,7 @@ function seed(w, more = {}) {
     rooms: {
       [ROOM]: {
         info: { name: '跨年聚會', date: '2026-01-10', open: true, tv: true, gift: false },
-        hosts: { host: { token: INVITE, t: w.time, play: false } },
+        hosts: { host: { t: w.time, play: false } },
         joined: { tv: KEY, ann: KEY, bob: KEY },
         players: {
           p1: { n: '小安', o: 1, team: 't0', by: 'ann', av: 'GreenNinja' },

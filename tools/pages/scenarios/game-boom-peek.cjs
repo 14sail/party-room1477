@@ -57,7 +57,6 @@ module.exports = async (w) => {
   await g.host.tap('[data-tab=game]');
   const eve = await w.open('eve', LINK, { user: user('eve') });
   await eve.act('iam', { id: 'p4' });
-  await eve.act('setAv');
   await eve.tap('[data-tab=game]');
   await eve.sees('開打後才加入，看不到船');
   for (const s of [0, 1]) await k.hidden(eve, s);

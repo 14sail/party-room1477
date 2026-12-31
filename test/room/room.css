@@ -65,6 +65,14 @@ img.px.cast{ object-fit:cover; image-rendering:auto; border-radius:4px; box-shad
 .tcard.lead{ border-color:var(--color-accent-2); }
 .tcard .tn{ display:flex; align-items:center; gap:.4em; font-family:var(--font-head); font-weight:900; font-size:var(--text-lg); overflow-wrap:anywhere; }
 .tcard .score{ font-size:clamp(2rem,9vw,var(--text-score)); }
+/* 分數位數多、名字長：照卡片和那一列的寬度縮字（Silkscreen 一個數字 0.88 字寬）；不認得 cqi 的舊手機照原本大小 */
+.tcard,.board .name{ container-type:inline-size; }
+@supports (width:1cqi){
+  .tcard .tn{ font-size:clamp(.8125rem,calc(100cqi / (var(--fit) + 1.6)),var(--text-lg)); }
+  .tcard .score{ font-size:min(clamp(2rem,9vw,var(--text-score)),calc(100cqi / (var(--len) * .88))); }
+  .board .name .cut{ font-size:clamp(.875rem,calc((100cqi - 5.5rem) / var(--fit)),1em); }
+}
+.cut{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-block:.15em; margin-block:-.15em; }
 button.tcard{ cursor:pointer; color:var(--color-ink); font:inherit; }
 button.tcard[aria-expanded=true]{ border-color:var(--color-ink); }
 .row{ border-bottom:1px solid var(--color-rule); }
@@ -76,7 +84,7 @@ button.line{ cursor:pointer; }
 .name .soft{ font-family:var(--font-body); font-size:var(--text-sm); font-weight:700; }
 .score{ font-family:var(--font-figure); font-weight:700; font-size:var(--text-score); line-height:1; color:var(--color-accent-2); font-variant-numeric:tabular-nums; }
 /* 個人排名：底色不分隊（隊色只留左邊細條＋形狀），第一名只標名次，分數比隊伍總分小一號 */
-.board .score{ font-size:2rem; }
+.board .score{ font-size:min(2rem,calc(7rem / (var(--len) * .88))); }
 .row.tm{ box-shadow:inset 4px 0 0 var(--tc); }
 .row.lead .rank{ display:grid; place-items:center; width:1.6rem; height:1.6rem; border-radius:50%; background:var(--color-accent-2); color:var(--color-accent-ink); }
 .row.mine{ background:var(--color-paper-3); }
@@ -235,4 +243,6 @@ button.line:active,button.tcard:active,button.lib-head:active{ background:var(--
   :root{ --text-title:3.5rem; --text-score:3.25rem; }
   .names{ grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
-@media (max-width:359px){ .picks{ grid-template-columns:repeat(2,minmax(0,1fr)); } .host-row .btn{ padding-inline:var(--space-xs); } .host-row .next .btn{ font-size:var(--text-sm); } .tvbtns{ grid-template-columns:repeat(2,minmax(0,1fr)); } .board .score{ font-size:1.75rem; } .name{ font-size:var(--text-lg); } }
+/* 計分榜的名字：手機把圖示縮小，位子留給字 */
+@media (max-width:480px){ .board .name{ gap:4px; } .board .name .px{ --px:24px; } .board .name :is(.shape,.crown){ flex:none; font-size:.75em; } }
+@media (max-width:359px){ .tcard{ padding-inline:var(--space-xs); } .picks{ grid-template-columns:repeat(2,minmax(0,1fr)); } .host-row .btn{ padding-inline:var(--space-xs); } .host-row .next .btn{ font-size:var(--text-sm); } .tvbtns{ grid-template-columns:repeat(2,minmax(0,1fr)); } .board .score{ font-size:min(1.75rem,calc(6rem / (var(--len) * .88))); } .name{ font-size:var(--text-lg); } }

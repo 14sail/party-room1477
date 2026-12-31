@@ -2,7 +2,7 @@
 import { $app, $focus, $invite, $me, $nav, $sound, $tabs, $title } from './page.js';
 import { S } from './state.js';
 import { $, esc } from '../shared/util.js';
-import { fc, hostPlays, info, isHost, myPid, nameOf, player, players, role, team, teamOf } from './data.js';
+import { cur, fc, hostPlays, info, isHost, myPid, nameOf, player, players, role, team, teamOf } from './data.js';
 import { avOf } from './look.js';
 import { curItem } from './catalog.js';
 import { avView, pickView, playerGameView } from './me.js';
@@ -166,7 +166,8 @@ function view() {
   const r = role();
   if (r === 'tv') return '';
   if (r === 'player' && !myPid()) return pickView();
-  if (r === 'player' && myPid() && (S.avOpen || (!(player(myPid()) || {}).av && !S.avSkip))) return avView();
+  // 正在玩就先不擋著選形象，等這個遊戲結束
+  if (r === 'player' && myPid() && (S.avOpen || (!(player(myPid()) || {}).av && !S.avSkip && !cur()))) return avView();
   if (S.tab === 'game') return r === 'host' ? hostGameView() : playerGameView();
   if (S.tab === 'setup' && r === 'host') return setupView();
   if (S.tab === 'gift') return giftView();

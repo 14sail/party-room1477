@@ -13,6 +13,13 @@ const has = async (d, sel, want) => {
   if (!!(await d.page.locator(sel).count()) !== want) throw new Error(`${d.name} ${want ? '沒有' : '不該有'} ${sel}`);
 };
 
+const HOST2 = async (w) => {
+  await w.edit((d) => (d.rooms.PARTY2.hosts.h2 = { t: w.time, play: false }));
+  const h2 = await w.open('h2', 'room.html?r=PARTY2&k=abcdefghij', { user: { uid: 'h2', isAnonymous: true } });
+  await h2.tap('[data-tab=game]');
+  return h2;
+};
+
 module.exports = async (w) => {
   const again = async (...a) => {
     await w.close();
@@ -143,8 +150,9 @@ module.exports = async (w) => {
   await g.bob.sees(cur(g));
   await g.ann.notSees(cur(g));
   const heard = (d) => d.page.evaluate(() => window.__heard.splice(0).join());
-  if (!(await heard(g.bob)).includes('whoosh') || (await heard(g.host)) || (await heard(g.ann)))
-    throw new Error('聲音應該只從借來的手機出');
+  const once = (await heard(g.bob)).split(',').filter((x) => x === 'whoosh.mp3').length;
+  if (once !== 1 || (await heard(g.host)) || (await heard(g.ann)))
+    throw new Error('聲音應該只從借來的手機出，而且只響一次');
   await w.snap('借手機進行中');
   // 進行中換手機：計時不中斷
   const st = g.play().st;
@@ -189,7 +197,40 @@ module.exports = async (w) => {
 
   // 沒電視、沒有人進房：只主持的人自己看題目
   g = await again({ players: { p1: { n: '小安', o: 1 } } }, { noTv: true, solo: true });
+  await g.host.tap('#sound');
   await g.host.act('mmStart');
   await w.tick(3200);
   await g.host.sees(cur(g));
+  if (!(await heard(g.host)).includes('whoosh')) throw new Error('沒電視、自己看題目，聲音要從主持人手機出');
+
+  // 兩位主持人：同時按只算一次；自己的題目不互相蓋掉
+  g = await again();
+  const h2 = await HOST2(w);
+  const bank = '[data-draft=bank]';
+  await g.host.type(bank, '蘋果派 香蕉船');
+  await g.host.tap('存題目');
+  if ((await h2.page.inputValue(bank)) !== '蘋果派 香蕉船') throw new Error('另一位主持人的題目欄沒有更新');
+  await h2.type(bank, '蘋果派 香蕉船 新題');
+  await g.host.type(bank, '香蕉船 別題');
+  await g.host.tap('存題目');
+  if ((await h2.page.inputValue(bank)) !== '蘋果派 香蕉船 新題') throw new Error('打到一半的題目被洗掉了');
+  await h2.tap('存題目');
+  same(g.play().extra, '香蕉船 別題 新題', '兩位主持人存題目');
+  await g.host.act('mmStart');
+  await w.tick(3200);
+  const k = g.play().k;
+  await Promise.all(
+    [g.host, h2].map((d) => d.page.evaluate(() => document.querySelector('[data-act=mmRight]').click())),
+  );
+  await w.tick(200);
+  same(g.play().n, 1, '兩位主持人同時按「答對」');
+  same(g.play().k, k + 1, '同時按只換一題');
+  for (const d of [g.host, g.host, h2]) await d.act('mmRight');
+  same(g.play().n, 4, '連續按「答對」');
+  for (const d of [g.host, h2]) await d.notSees('沒存成功');
+
+  // 房間關了：時間到不再一直試著寫成績（規則會擋，主控台會有錯誤）
+  await w.edit((d) => (d.rooms.PARTY2.info.open = false));
+  await w.tick(200000, true);
+  await w.tick(1000);
 };

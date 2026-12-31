@@ -32,7 +32,6 @@ import {
   teams,
   tx,
   whilePlaying,
-  write,
 } from '../../room/api.js';
 
 import about from './info.js';
@@ -69,7 +68,9 @@ const endAt = (m) => m.en || m.st + CD + ms(m);
 // 時間剛到的那一下多半是還在按「答對」：同一個位置的「換下一個」先停用 1 秒
 const justEnded = (m) => state(m) === 'end' && sNow() - endAt(m) < 1000;
 const left = (m) => Math.max(0, CD + ms(m) - (sNow() - m.st));
-const bank = () => [...new Set(WORDS.concat((st().extra || '').split(/[\s,，、]+/).filter(Boolean)))];
+const wordsOf = (t) => (t || '').split(/[\s,，、]+/).filter(Boolean);
+const bank = () => [...new Set(WORDS.concat(wordsOf(st().extra)))];
+let bankWas; // 題目欄上次跟資料庫一樣時的字：還是一樣就是沒在改，跟著資料庫更新
 
 function qAt(seed, k) {
   const b = bank();
@@ -121,6 +122,10 @@ function table(m, max) {
   }
   return rows.length ? `<ol class="mm-table${teamPlay() ? '' : ' solo'}">${rows.join('')}</ol>` : '';
 }
+
+// 分出勝負：先讓「時間到」留一下
+const isWon = (m, s) => done(m, rnd(m)) && (s === 'idle' || (s === 'end' && sNow() - endAt(m) > 2000));
+const digitOf = (m, s) => (s === 'cd' ? Math.ceil((CD - (sNow() - m.st)) / 1000) : 0);
 
 const winText = (m, r) => {
   const w = winners(m, r);
@@ -195,7 +200,6 @@ function actsHtml(m) {
 const timeText = (m) => ({ cd: '準備', run: clock(left(m)), end: '時間到' })[state(m)];
 
 let view = '';
-let last = null;
 APPS.mime = {
   ...about,
   go: ['mmStart'], // 按了這些，電視就切到遊戲畫面
@@ -255,7 +259,7 @@ APPS.mime = {
   },
   setup() {
     const m = st();
-    if (S.drafts.bank === undefined) S.drafts.bank = m.extra || '';
+    if (S.drafts.bank === bankWas) S.drafts.bank = bankWas = m.extra || '';
     return `<p class="sub">時間</p><div class="seg">${LENS.map(
       (v) =>
         `<button class="btn sm" data-act="mmLen" data-d="${v}" aria-pressed="${ms(m) === v * 1000}">${clock(
@@ -315,7 +319,6 @@ APPS.mime = {
   },
   tv() {
     view = '';
-    last = null;
     return '<div class="fc-page mm"><p class="mm-top"></p><div class="mm-main"></div></div>';
   },
   update() {
@@ -324,13 +327,12 @@ APPS.mime = {
     const m = st();
     const s = state(m);
     const r = rnd(m);
-    // 分出勝負：先讓「時間到」留一下
-    const won = done(m, r) && (s === 'idle' || (s === 'end' && sNow() - endAt(m) > 2000));
+    const won = isWon(m, s);
     const seeQ = role() === 'tv' || isScreen() || canPeek(); // 玩家手機跟著看投影時不能有題目
     const top = `<span>第 ${r} 回合</span>${won ? '' : onStage(m)}`;
     const $top = page.querySelector('.mm-top');
     if ($top.innerHTML !== top) $top.innerHTML = top;
-    const digit = s === 'cd' ? Math.ceil((CD - (sNow() - m.st)) / 1000) : 0;
+    const digit = digitOf(m, s);
     const k =
       s === 'idle'
         ? `idle:${top}${JSON.stringify(res(m))}`
@@ -340,7 +342,6 @@ APPS.mime = {
             ? `run:${m.cur}:${m.n || 0}`
             : `end:${m.n || 0}${won}`;
     const main = page.querySelector('.mm-main');
-    const was = view;
     if (k !== view) {
       view = k;
       main.innerHTML = won
@@ -355,27 +356,39 @@ APPS.mime = {
                 }<p class="mm-n">答對 <b>${m.n || 0}</b></p>`
               : `<p class="mm-say">時間到！</p><p class="mm-n">答對 <b>${m.n || 0}</b> 題</p>`;
     }
-    const sec = s === 'run' ? Math.ceil(left(m) / 1000) : 0;
     if (s === 'run') {
       const el = main.querySelector('.mm-time');
       if (el) {
         el.textContent = clock(left(m));
-        el.classList.toggle('hurry', sec <= 10);
+        el.classList.toggle('hurry', left(m) <= 10000);
       }
     }
-    if (last) {
-      if (s === 'cd' && k !== was) Sfx.play('tap');
-      else if (s === 'run' && last.s === 'cd') Sfx.play('whoosh');
-      else if (s === 'run' && last.s === 'run') {
-        if ((m.n || 0) > last.n) Sfx.play('ok');
-        else if ((m.p || 0) > last.p) Sfx.play('jump');
-        if (sec !== last.sec && sec <= 5 && sec > 0) Sfx.play('tap', 0.6);
-      } else if (s === 'end' && last.s === 'run') Sfx.play('bell');
-      else if (won && !last.won && last.s !== 'idle') Sfx.play('fanfare');
-    }
-    last = { s, won, n: m.n || 0, p: m.p || 0, sec };
   },
 };
+
+// 聲音：跟著階段走，切到一半才進來的不補播
+let heard = null;
+function listen(m, s) {
+  const now = {
+    s,
+    won: isWon(m, s),
+    digit: digitOf(m, s),
+    n: m.n || 0,
+    p: m.p || 0,
+    sec: s === 'run' ? Math.ceil(left(m) / 1000) : 0,
+  };
+  const was = heard;
+  heard = now;
+  if (!was || (role() === 'tv' && !$focus.querySelector('.mm'))) return;
+  if (s === 'cd' && now.digit !== was.digit) Sfx.play('tap');
+  else if (s === 'run' && was.s === 'cd') Sfx.play('whoosh');
+  else if (s === 'run' && was.s === 'run') {
+    if (now.n > was.n) Sfx.play('ok');
+    else if (now.p > was.p) Sfx.play('jump');
+    if (now.sec !== was.sec && now.sec <= 5 && now.sec > 0) Sfx.play('tap', 0.6);
+  } else if (s === 'end' && was.s === 'run') Sfx.play('bell');
+  else if (now.won && !was.won && was.s !== 'idle') Sfx.play('fanfare');
+}
 
 const mt = (fn) => tx('play/mime', fn);
 // 記下這一次的答對數；上場的人中途被刪掉就不記，免得算到別人頭上
@@ -384,6 +397,12 @@ const withRes = (m) =>
 const nextQ = (m) => {
   const k = (m.k === undefined ? -1 : m.k) + 1;
   return { k, cur: qAt(m.seed, k) };
+};
+
+// 答對、Pass：另一支手機同時按了（題號不一樣）或時間剛到，就不算，也不跳錯誤
+const hit = (key) => {
+  const { k } = st();
+  return mt((m) => (state(m) === 'run' && m.k === k ? { ...m, ...nextQ(m), [key]: (m[key] || 0) + 1 } : m));
 };
 
 const begin = (m) => {
@@ -419,8 +438,8 @@ Object.assign(APP_ACT, {
       m.who === p.by && m.ready ? { ...m } : { ...m, who: p.by, scr: p.id, ready: null, want: want || m.want || null },
     );
   },
-  mmRight: () => mt((m) => (state(m) === 'run' ? { ...m, ...nextQ(m), n: (m.n || 0) + 1 } : undefined)),
-  mmPass: () => mt((m) => (state(m) === 'run' ? { ...m, ...nextQ(m), p: (m.p || 0) + 1 } : undefined)),
+  mmRight: () => hit('n'),
+  mmPass: () => hit('p'),
   mmNext: (d) => mt((m) => (state(m) === 'end' ? { ...withRes(m), st: 0, en: null, tm: d.d } : undefined)),
   mmLen: (d) =>
     mt((m) =>
@@ -457,7 +476,28 @@ Object.assign(sure, {
 });
 
 APP_FORM.mmBank = async () => {
-  await write({ 'play/mime/extra': (S.drafts.bank || '').trim().slice(0, 3000) }, '已存題目');
+  const text = (S.drafts.bank || '').trim();
+  const was = wordsOf(bankWas);
+  const mine = wordsOf(text);
+  let extra;
+  const ok = await tx(
+    'play/mime',
+    (m) => {
+      const now = wordsOf(m.extra);
+      // 改的時候另一位主持人存過：只加上、拿掉自己改的那幾題
+      extra = (
+        now.join() === was.join()
+          ? text
+          : now
+              .filter((x) => !was.includes(x) || mine.includes(x))
+              .concat(mine.filter((x) => !was.includes(x) && !now.includes(x)))
+              .join(' ')
+      ).slice(0, 3000);
+      return { ...m, extra };
+    },
+    '已存題目',
+  );
+  if (ok) S.drafts.bank = bankWas = extra;
 };
 
 // 計時：投影每 0.2 秒更新；主持人那台時間到了把答對數記下來
@@ -466,6 +506,7 @@ let saving = false;
 whilePlaying('mime', 200, () => {
   const m = st();
   const s = state(m);
+  listen(m, s);
   if (s === 'run')
     document.querySelectorAll('#app .mm-live').forEach((el) => {
       el.textContent = clock(left(m));
@@ -477,7 +518,7 @@ whilePlaying('mime', 200, () => {
   }
   if (role() !== 'host' || m.tm !== tm(m)) return;
   const kk = `${rnd(m)}_${m.tm}`;
-  if (s === 'end' && res(m)[kk] !== (m.n || 0) && !saving && S.online) {
+  if (s === 'end' && res(m)[kk] !== (m.n || 0) && !saving && S.online && info().open !== false) {
     saving = true;
     update(ref(db, `${base()}/play/mime/res`), { [kk]: m.n || 0 })
       .catch((e) => console.error('mime res', e))

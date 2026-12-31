@@ -15,12 +15,22 @@ body.has-bar .c24-buzz{ position:sticky; z-index:1; top:64px; width:100%; min-he
 .c24-order li:first-child .rk{ background:var(--color-accent-2); color:var(--color-accent-ink); }
 .c24-order .av{ flex:none; display:inline-grid; place-items:center; width:32px; height:32px; border-radius:4px; background:var(--color-paper); color:var(--color-ink-2); }
 .c24-order .shape{ flex:none; width:1.5em; height:1.5em; }
-.c24-order .who{ min-width:0; text-align:left; overflow-wrap:anywhere; }
+.c24-order .who{ flex:1; min-width:0; text-align:left; overflow-wrap:anywhere; }
 .c24-order .who b{ display:block; }
 .c24-order.tv .soft.small{ font-size:.85em; color:var(--color-ink-2); }
 .c24-order.tv .px{ --px:1.6em; }
 .c24-order.tv .av{ width:1.6em; height:1.6em; font-size:.8em; }
+/* 名字很長時縮字，還是放不下才收成 …；不能換行，不然會把上面的題目往上推 */
+.c24-order.tv .who{ container-type:inline-size; }
+.c24-order.tv .who b{ overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:max(var(--low,.55em),min(1em,calc(100cqw / var(--fit)))); }
+.c24-order.tv .who .soft{ display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .c24-order.tv{ grid-template-columns:repeat(auto-fit,minmax(min(26vw,40vh),1fr)); width:100%; margin-top:0; font-size:min(4.4vw,5vh); }
-.c24-order.tv li{ animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
+/* 人少就排寬一點，名字才看得完 */
+@media (orientation:landscape){
+  .c24-order.tv:not(:has(li:nth-child(10))){ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .c24-order.tv:not(:has(li:nth-child(5))){ grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.c24-order.tv:has(li:nth-child(13)){ --low:.7em; font-size:min(3.6vw,3.9vh); }   /* 13 個以上是四排 */
+.c24-order.tv li{ min-height:0; animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }
 .c24-all{ display:grid; grid-template-columns:repeat(var(--cols),minmax(0,auto)); justify-content:center; align-content:center; gap:.3em 2em; flex:1; min-height:0; width:100%; overflow:hidden; font-family:var(--font-head); font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--color-accent-2); }
 .c24-all li{ animation:pop 360ms cubic-bezier(.2,1.4,.4,1) both; }

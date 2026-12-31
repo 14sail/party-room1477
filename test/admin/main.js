@@ -60,7 +60,7 @@ const act = {
     } catch (e) {}
     return false;
   },
-  async rekey() {
+  async newKey() {
     const k = rand(10, KEY_ABC);
     if (await write({ [`roomKeys/${S.sel}`]: k }, '換好了')) S.keys[S.sel] = k;
   },
@@ -95,16 +95,16 @@ const act = {
 // 要按第二下才做的
 const sure = {
   async dropInvite(d) {
-    await write({ [`hostInvites/${S.sel}/${d.id}`]: null }, '已作廢');
+    await write({ [`hostInvites/${S.sel}/${d.id}`]: null, [`hostClaims/${S.sel}`]: null }, '已作廢');
   },
   async revoke(d) {
-    await write({ [`rooms/${S.sel}/hosts/${d.id}`]: null }, '已收回');
+    await write({ [`rooms/${S.sel}/hosts/${d.id}`]: null, [`hostClaims/${S.sel}/${d.id}`]: null }, '已收回');
   },
   async closeRoom() {
     await write({ [`rooms/${S.sel}/info/open`]: false }, '已關閉');
   },
   async rekey() {
-    return act.rekey();
+    return act.newKey();
   },
   async resetRoom() {
     const b = `rooms/${S.sel}/`;
@@ -115,8 +115,8 @@ const sure = {
   },
   async dropRoom() {
     const c = S.sel;
-    if (await write({ [`rooms/${c}`]: null, [`roomKeys/${c}`]: null, [`hostInvites/${c}`]: null }, '已刪除'))
-      S.sel = '';
+    const w = { [`rooms/${c}`]: null, [`roomKeys/${c}`]: null, [`hostInvites/${c}`]: null, [`hostClaims/${c}`]: null };
+    if (await write(w, '已刪除')) S.sel = '';
   },
   async dropGame() {
     if (await write({ [`library/${S.editing}`]: null }, '已刪除')) S.editing = '';

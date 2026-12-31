@@ -14,12 +14,14 @@ import {
   players,
   plays,
   refresh,
+  role,
   sNow,
   shape,
   sideOf,
   sure,
   teamPlay,
   teams,
+  whilePlaying,
   write,
 } from '../../room/api.js';
 
@@ -80,6 +82,7 @@ const clearBtn = (r) =>
 let shown = '';
 let colKey = '';
 let doneTimer;
+let game = '';
 APPS.rice = {
   ...about,
   go: ['rcOpen'], // 按了這些，電視就切到遊戲畫面
@@ -209,9 +212,12 @@ APPS.rice = {
     page.querySelectorAll('.rc-col').forEach((el) => el.classList.remove('won'));
     if (k) reveal(r, page, k);
   },
-  // 數字跳完了，手機畫面補重畫一次
+  // 換了一局，沒存成的數字就丟掉；數字跳完了，手機畫面補重畫一次
   onRoom() {
-    const { open } = st();
+    const { n, open } = st();
+    const now = `${((S.room.show || {}).cur || {}).t}:${n}`;
+    if (now !== game) forget();
+    game = now;
     clearTimeout(doneTimer);
     if (open && !done(st())) doneTimer = setTimeout(refresh, REVEAL_MS + 50 - (sNow() - open));
   },
@@ -220,12 +226,9 @@ APPS.rice = {
 async function reveal(r, page, my) {
   const cs = cols();
   const win = winners(r).map((c) => c.id);
-  Sfx.play('roll');
-  const t0 = performance.now();
-  const dur = calm.matches ? 1 : REVEAL_MS;
   while (true) {
     if (shown !== my || !page.isConnected) return;
-    const p = Math.min(1, (performance.now() - t0) / dur);
+    const p = calm.matches || done(r) ? 1 : Math.max(0, sNow() - r.open) / REVEAL_MS;
     const e = 1 - Math.pow(1 - p, 2);
     cs.forEach((c) => {
       const el = page.querySelector(`[data-t="${c.id}"] .rc-diff`);
@@ -243,8 +246,21 @@ async function reveal(r, page, my) {
       col.querySelector('.rc-badge').innerHTML = '<span class="rc-win">最接近！</span>';
     }
   });
-  Sfx.play('cheer');
 }
+
+// 聲音：公布時開始跳、跳完。切到一半才進來的不補播
+let heard = null;
+whilePlaying('rice', 200, () => {
+  const r = st();
+  const now = !r.open ? 'fill' : done(r) ? 'done' : 'roll';
+  const was = heard;
+  const hidden = role() === 'tv' && !$focus.querySelector('.rc');
+  if (was && hidden && now === 'roll') return; // 公布先到、畫面後到：等電視切過來再播
+  heard = now;
+  if (!was || was === now || hidden) return;
+  if (now === 'roll') Sfx.play('roll');
+  else if (was === 'roll' && now === 'done') Sfx.play('cheer');
+});
 
 // 存一格。沒存成的字留著，按公布時再存一次
 async function saveNum(k, id) {

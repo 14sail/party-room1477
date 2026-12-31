@@ -47,6 +47,11 @@ module.exports = async (w) => {
   const key = w.db.data.roomKeys[code];
   await a.sure('rekey');
   if (w.db.data.roomKeys[code] === key) throw new Error('入場碼沒有換');
+  // 入場碼不見了：補一組，一按就有
+  await w.edit((d) => delete d.roomKeys[code]);
+  await a.sees('讀不到入場碼');
+  await a.tap('補一組入場碼');
+  if (!w.db.data.roomKeys[code]) throw new Error('補一組入場碼按了沒反應');
   await a.act('invite');
   await a.sees('主持人連結');
   await a.page.click('label:has([data-gift])');
@@ -92,14 +97,18 @@ module.exports = async (w) => {
   if (chars() !== undefined || (await ticked())) throw new Error('沒存成功的角色要還原成沒勾');
   await a.setOnline(true);
   await w.edit((d) => {
-    d.rooms[code].hosts = { h1: { token: 'x'.repeat(16), t: w.time, play: true } };
+    d.rooms[code].hosts = { h1: { t: w.time, play: true } };
+    d.hostClaims = { [code]: { h1: 'x'.repeat(16), h2: 'x'.repeat(16) } };
     d.rooms[code].players = { p1: { n: '小安', o: 1, by: 'h1' } };
     d.rooms[code].log = { l1: { to: 'p1', k: 'p', d: 100, at: w.time } };
   });
   await a.sees('主持人 1・小安');
   await w.snap('有主持人');
+  const claims = () => Object.keys((w.db.data.hostClaims || {})[code] || {}).join();
   await a.sure('revoke', { id: 'h1' });
+  if (claims() !== 'h2') throw new Error('收回主持人沒有清掉他的邀請碼紀錄：' + claims());
   await a.sure('dropInvite');
+  if (claims()) throw new Error('作廢後還留著邀請碼紀錄');
   await a.type('#f-ename', '春酒');
   await a.tap('[data-form=renameRoom] button');
   await a.sees('春酒');
@@ -133,8 +142,10 @@ module.exports = async (w) => {
 
   await a.tap('房間');
   await a.act('pick', { id: code });
+  await w.edit((d) => (d.hostClaims = { [code]: { h1: 'x'.repeat(16) } }));
   await a.sure('dropRoom');
   await a.sees('還沒有房間');
+  if (claims()) throw new Error('刪房後還留著邀請碼紀錄');
 
   const g = await w.open('guest', 'admin-game.html', {
     user: { uid: 'guest', email: 'guest@party.test', isAnonymous: false },

@@ -1,7 +1,7 @@
 // 所有畫面：首頁、輸入代碼、題庫、按鈕手機、電視畫面，以及每 0.2 秒的更新。
 import { ASSETS, $, clock, esc, fit, store } from '../shared/util.js';
 import { BARS, ICON, icon } from '../shared/icons.js';
-import { MINS, S, alive, clean, cnt, digit, left, lines, linkFor, mins, phaseOf } from './state.js';
+import { MINS, S, alive, clean, cnt, digit, justEnded, left, lines, linkFor, mins, phaseOf } from './state.js';
 import { qrSvg } from '../shared/qr.js';
 import { Sfx, goBig } from './screen.js';
 import { fresh, pool } from './deck.js';
@@ -96,7 +96,9 @@ function ctlView() {
       '比手畫腳',
       '',
       '<button class="btn sm" data-act="home">離開</button>',
-    )}<main class="wrap">${endBody()}<div class="acts" style="margin-top:var(--space-xl)"><button class="btn go big-go" data-act="again">再一局</button></div></main>`;
+    )}<main class="wrap">${endBody()}<div class="acts" style="margin-top:var(--space-xl)"><button class="btn go big-go" data-act="again"${
+      justEnded(S.g) ? ' disabled' : ''
+    }>再一局</button></div></main>`;
   const tvOn = cnt('tv') > 0;
   return (
     `${mast(
@@ -186,6 +188,7 @@ function key() {
     alive(),
     ph,
     ph === 'cd' ? digit(S.g) : '',
+    justEnded(S.g),
     S.g && S.g.cur,
     S.g && S.g.n,
     S.g && S.g.p,

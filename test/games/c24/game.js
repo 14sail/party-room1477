@@ -17,6 +17,7 @@ import {
   players,
   plays,
   refresh,
+  role,
   sNow,
   shape,
   sideOf,
@@ -29,7 +30,7 @@ import {
 } from '../../room/api.js';
 
 import about from './info.js';
-import { esc } from '../../shared/util.js';
+import { esc, fit } from '../../shared/util.js';
 
 const CD = 3000;
 const st = () => plays().c24 || {};
@@ -42,7 +43,12 @@ function state(m) {
   return sNow() < m.st + CD ? 'cd' : 'run';
 }
 
-// 解題：分數運算窮舉所有組合。先排整數過程、不用除法、不出負數的解，同一組數字換順序的只留一個
+// 倒數現在數到幾；沒在倒數是 0
+const digitOf = (m, s) => (s === 'cd' ? Math.max(1, Math.ceil((m.st + CD - sNow()) / 1000)) : 0);
+
+// 解題：分數運算窮舉所有組合。先排整數過程、不用除法、不出負數的解。
+// 同一種算法只留一個：每個數字換成固定的特殊小數（v）再算一次，答案一樣就只是換順序或括號。0 還是 0，+ 0 和 − 0 才算同一種
+const odd = (c) => (c === '0' ? 0 : Number(c) + Math.sin(c) * 0.3);
 const solved = {};
 
 function solve(digits) {
@@ -60,26 +66,31 @@ function solve(digits) {
     let d;
     let e;
     let p;
+    let v;
     if (op === '+') {
       n = a.n * b.d + b.n * a.d;
       d = a.d * b.d;
       e = [a.e, b.e].sort().join(' + ');
       p = 1;
+      v = a.v + b.v;
     } else if (op === '−') {
       n = a.n * b.d - b.n * a.d;
       d = a.d * b.d;
       e = `${a.e} − ${wrap(b, 2)}`;
       p = 1;
+      v = a.v - b.v;
     } else if (op === '×') {
       n = a.n * b.n;
       d = a.d * b.d;
       e = [wrap(a, 2), wrap(b, 2)].sort().join(' × ');
       p = 2;
+      v = a.v * b.v;
     } else {
       n = a.n * b.d;
       d = a.d * b.n;
       e = `${wrap(a, 2)} ÷ ${wrap(b, 3)}`;
       p = 2;
+      v = a.v / b.v;
     }
     if (d < 0) {
       n = -n;
@@ -88,12 +99,12 @@ function solve(digits) {
     const g = gcd(n, d);
     n /= g;
     d /= g;
-    return { n, d, e, p, bad: a.bad + b.bad + (d !== 1 ? 4 : 0) + (n < 0 ? 2 : 0) + (op === '÷' ? 1 : 0) };
+    return { n, d, e, p, v, bad: a.bad + b.bad + (d !== 1 ? 4 : 0) + (n < 0 ? 2 : 0) + (op === '÷' ? 1 : 0) };
   }
   (function rec(xs) {
     if (xs.length === 1) {
       const x = xs[0];
-      if (x.n === 24 && x.d === 1 && !out.has(x.e)) out.set(x.e, x.bad);
+      if (x.n === 24 && x.d === 1 && !out.has(x.e)) out.set(x.e, x);
       return;
     }
     for (let i = 0; i < xs.length; i++)
@@ -106,17 +117,17 @@ function solve(digits) {
         if (a.n) next.push(join(b, a, '÷'));
         next.forEach((c) => rec(rest.concat([c])));
       }
-  })([...digits].map((c) => ({ n: Number(c), d: 1, e: c, p: 3, bad: 0 })));
+  })([...digits].map((c) => ({ n: Number(c), d: 1, e: c, p: 3, v: odd(c), bad: 0 })));
   const seen = new Set();
-  const list = [...out]
-    .sort((x, y) => x[1] - y[1] || x[0].length - y[0].length)
-    .map((x) => x[0])
-    .filter((e) => {
-      const k = [...e.replace(/ /g, '')].sort().join('');
+  const list = [...out.values()]
+    .sort((x, y) => x.bad - y.bad || x.e.length - y.e.length)
+    .filter((x) => {
+      const k = x.v.toPrecision(9);
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    });
+    })
+    .map((x) => x.e);
   return (solved[digits] = list);
 }
 
@@ -138,7 +149,9 @@ const buzzes = (m) =>
     .sort((a, b) => a.at - b.at)
     .filter((b, i, l) => l.findIndex((x) => x.side === b.side) === i);
 const mySide = () => sideOf(myPid());
-const canBuzz = (m) => state(m) === 'run' && !whyNot() && !buzzes(m).some((b) => b.side === mySide());
+// 一題一支手機只能按一次（規則也擋）：按過再換名字，不能再按
+const pressed = (m) => !!((m.buzz || {})[qi(m)] || {})[S.uid];
+const canBuzz = (m) => state(m) === 'run' && !whyNot() && !pressed(m) && !buzzes(m).some((b) => b.side === mySide());
 
 // 能用手機作答的有哪幾邊（個人玩一人一邊）：問號要知道大家答完了沒
 const sidesIn = () => [
@@ -160,13 +173,14 @@ const cards = (d, back) =>
     .map((c, i) => `<b style="--i:${i}">${c}</b>`)
     .join('')}</div>`;
 
-const TV_MAX = 12; // 電視放得下幾個；完整名次在手機上看
+const TV_MAX = 16; // 電視放得下幾個；完整名次在手機上看
 const orderHtml = (m, cls) => {
   const l = buzzes(m).slice(0, cls === 'tv' ? TV_MAX : undefined);
+  const bold = (n) => `<b style="--fit:${fit(n)}">${esc(n)}</b>`;
   const row = (b) => {
-    if (!teamPlay()) return `${face(b.p)}<b>${esc(nameOf(b.p))}</b>`;
+    if (!teamPlay()) return `${face(b.p)}<span class="who">${bold(nameOf(b.p))}</span>`;
     const t = team(b.side);
-    return `${shape(t.o)}<span class="who"><b>${esc(t.n)}</b><span class="soft small">${esc(nameOf(b.p))}</span></span>`;
+    return `${shape(t.o)}<span class="who">${bold(t.n)}<span class="soft small">${esc(nameOf(b.p))}</span></span>`;
   };
   return l.length
     ? `<ol class="c24-order ${cls || ''}">${l
@@ -189,7 +203,6 @@ const solHtml = (d) => {
 
 let peek = false;
 let view = '';
-let last = null;
 APPS.c24 = {
   ...about,
   go: ['c24Start'], // 按了這些，電視就切到遊戲畫面
@@ -265,7 +278,7 @@ APPS.c24 = {
       return `<p class="soft" style="margin-top:var(--space-md)">${
         !hostPlays() ? '等主持人出題。' : s === 'none' ? '按「出題」' : '題目好了，按「開始」'
       }</p>`;
-    if (s === 'cd') return `<p class="stp-n">${Math.max(1, Math.ceil((m.st + CD - sNow()) / 1000))}</p>`;
+    if (s === 'cd') return `<p class="stp-n">${digitOf(m, s)}</p>`;
     let h = digitsHtml(m.d);
     if (s === 'run') {
       const n = buzzes(m).findIndex((b) => b.side === mySide()) + 1;
@@ -274,14 +287,15 @@ APPS.c24 = {
         ? `<p class="turn">${teamPlay() ? '你的隊' : ''}第 ${n} 個想到</p>`
         : why
           ? `<p class="soft">${esc(why)}</p>`
-          : '<button class="btn go c24-buzz" data-act="c24Buzz">想到了</button>';
+          : pressed(m)
+            ? '<p class="soft">這支手機按過了</p>'
+            : '<button class="btn go c24-buzz" data-act="c24Buzz">想到了</button>';
     }
     h += orderHtml(m);
     return h + (s === 'open' ? solHtml(m.d) : '');
   },
   tv() {
     view = '';
-    last = null;
     return '<div class="fc-page c24"><p class="mm-top"></p><div class="mm-main"></div></div>';
   },
   update() {
@@ -294,7 +308,7 @@ APPS.c24 = {
     const top = `<span>第 ${r} 題</span><span>目標 24</span>`;
     const $top = page.querySelector('.mm-top');
     if ($top.innerHTML !== top) $top.innerHTML = top;
-    const digit = s === 'cd' ? Math.max(1, Math.ceil((m.st + CD - sNow()) / 1000)) : 0;
+    const digit = digitOf(m, s);
     const k =
       s === 'cd'
         ? `cd:${digit}`
@@ -304,7 +318,7 @@ APPS.c24 = {
       view = k;
       if (s === 'open') {
         const sol = solve(m.d);
-        const cols = sol.length > 6 ? 2 : 1;
+        const cols = sol.length > 10 && innerWidth > innerHeight ? 3 : sol.length > 6 ? 2 : 1;
         main.innerHTML = `${cards(m.d, false)}<ol class="c24-all" style="--cols:${cols}">${sol
           .map((e) => `<li>${esc(e)}</li>`)
           .join('')}</ol>`;
@@ -328,13 +342,6 @@ APPS.c24 = {
         }
       }
     }
-    if (last) {
-      if (s === 'cd' && digit !== last.digit) Sfx.play('tap');
-      else if (s === 'run' && last.s === 'cd') Sfx.play('whoosh');
-      else if (s === 'run' && last.s === 'run' && l.length > last.n) Sfx.play(last.n === 0 ? 'ding' : 'ok');
-      else if (s === 'open' && last.s !== 'open') Sfx.play('sparkle');
-    }
-    last = { s, digit, n: l.length };
   },
 };
 
@@ -348,7 +355,7 @@ Object.assign(APP_ACT, {
       return { d: pick(m.d), qi: s === 'open' ? qi(m) + 1 : qi(m) };
     });
   },
-  // qt 給規則用：伺服器時間過了 qt + 6.5 秒才收搶答，等於翻開數字那一刻（多留 0.3 秒給時鐘誤差）
+  // qt 給規則用：伺服器時間過了 qt + 6.5 秒才收搶答，等於翻開數字那一刻（留 1.2 秒給時鐘誤差）
   c24Start: () =>
     ct((m) => {
       if (state(m) !== 'idle') return undefined;
@@ -372,12 +379,27 @@ Object.assign(APP_ACT, {
   },
 });
 
+// 聲音不靠投影：沒電視時主持人手機也要出聲。切到一半才進來的不補播
+let last = null;
+function listen(m, s, digit) {
+  const was = last;
+  const n = buzzes(m).length;
+  last = { s, digit, n };
+  if (!was || (role() === 'tv' && !$focus.querySelector('.c24'))) return;
+  if (s === 'cd' && digit !== was.digit) Sfx.play('tap');
+  else if (s === 'run' && was.s === 'cd') Sfx.play('whoosh');
+  else if (s === 'run' && was.s === 'run' && n > was.n) Sfx.play(was.n === 0 ? 'ding' : 'ok');
+  else if (s === 'open' && was.s !== 'open') Sfx.play('sparkle');
+}
+
 // 投影每 0.2 秒更新；各台手機換階段（含倒數每一秒）時重畫
 let seenK = '';
 whilePlaying('c24', 200, () => {
   const m = st();
   const s = state(m);
-  const k = s + (s === 'cd' ? Math.ceil((m.st + CD - sNow()) / 1000) : '');
+  const digit = digitOf(m, s);
+  listen(m, s, digit);
+  const k = s + digit;
   if (k !== seenK) {
     seenK = k;
     refresh();

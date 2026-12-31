@@ -1,6 +1,6 @@
 // 計分榜與加分鍵盤。
-import { esc } from '../shared/util.js';
-import { CROWN, avOf, shape, signed } from './look.js';
+import { esc, fit } from '../shared/util.js';
+import { CROWN, avOf, shape, signed, teamsFit } from './look.js';
 import { ICON } from '../shared/icons.js';
 import { S } from './state.js';
 import { hasTeams, myPid, nameOf, player, ranked, rankedTeams, role, team, teamOf } from './data.js';
@@ -19,9 +19,9 @@ export function boardView() {
     }</p>${host ? '<div class="acts"><button class="btn go" data-tab="setup">加名單</button></div>' : ''}`;
   let h = '';
   if (hasTeams()) {
-    h += `<div class="teams">${rankedTeams()
+    h += `<div class="teams" style="${teamsFit()}">${rankedTeams()
       .map((t) => {
-        const inner = `<span class="tn">${shape(t.o)}${esc(t.n)}</span><span class="score">${t.s}</span>`;
+        const inner = `<span class="tn">${shape(t.o)}<span>${esc(t.n)}</span></span><span class="score">${t.s}</span>`;
         return host
           ? `<button class="tcard tc${t.o}${t.lead ? ' lead' : ''}" data-act="row" data-id="t:${t.id}" aria-expanded="${
               S.openRow === `t:${t.id}`
@@ -34,13 +34,13 @@ export function boardView() {
   }
   const top = list.length > 1 && list[0].s !== list[list.length - 1].s ? list[0].s : null;
   if (hasTeams()) h += '<div class="board-head"><p class="sub" style="margin:0">個人</p></div>';
-  h += `<ol class="board">${list
+  h += `<ol class="board" style="--len:${Math.max(...list.map((p) => String(p.s).length))}">${list
     .map((p) => {
       const t = team(p.team);
       const cls = `row${p.s === top ? ' lead' : ''}${p.id === me ? ' mine' : ''}${t ? ` tm tc${t.o}` : ''}`;
-      const inner = `<span class="rank">${p.rank}</span><span class="name">${avOf(p.id)}${t ? shape(t.o) : ''}${esc(
-        p.n,
-      )}${t && t.cap === p.id ? CROWN : ''}${
+      const inner = `<span class="rank">${p.rank}</span><span class="name">${avOf(p.id)}${
+        t ? shape(t.o) : ''
+      }<span class="cut" style="--fit:${fit(p.n)}">${esc(p.n)}</span>${t && t.cap === p.id ? CROWN : ''}${
         p.id === me ? '<span class="soft">我</span>' : ''
       }</span><span class="score">${p.s}</span>`;
       return `<li class="${cls}">${

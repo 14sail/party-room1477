@@ -14,6 +14,7 @@ import {
   players,
   plays,
   refresh,
+  role,
   sNow,
   shape,
   team,
@@ -27,11 +28,12 @@ import { esc, fit, sleep, toast } from '../../shared/util.js';
 
 const st = () => plays().bottle || {};
 
-const items = () =>
-  (st().items || 'f g h j k')
+const split = (t) =>
+  t
     .split(/[\s,，、]+/)
     .filter(Boolean)
     .slice(0, 12);
+const items = () => split(st().items || '瓶蓋 胡椒罐 寶特瓶 杯墊 面紙包');
 
 const ROLL_MS = 2600; // 拉霸轉多久；轉完手機和主持人才看得到抽到什麼
 const rolling = () => sNow() - st().t < ROLL_MS;
@@ -86,6 +88,30 @@ function picksHtml() {
     .join('')}</div>${tid ? `<p class="sub">這次換誰推</p>${people('btSub', members(tid))}` : ''}`;
 }
 
+// 品項欄位：沒改過就跟著資料庫，改了還沒存的留著
+let loaded;
+const typed = () => {
+  const el = document.querySelector('[data-draft=items]');
+  if (el) S.drafts.items = el.value; // 以輸入框當下的字為準
+  return S.drafts.items !== loaded;
+};
+// 要一起寫進去的品項；少於兩樣回 null。抽到的只記第幾個，清單換了就對不上，所以清掉
+function itemsWrite() {
+  const v = split(S.drafts.items || '');
+  if (v.length < 2) {
+    toast('至少兩樣');
+    return null;
+  }
+  return { 'play/bottle/items': v.join(' '), 'play/bottle/t': null, 'play/bottle/i': null };
+}
+async function save(w, okText) {
+  const ok = await write(w, okText);
+  if (ok && w['play/bottle/items']) S.drafts.items = loaded = w['play/bottle/items'];
+  return ok;
+}
+
+let heard = null;
+let rolled = 0;
 let spun = null;
 let who = null;
 let rollTimer;
@@ -99,7 +125,7 @@ APPS.bottle = {
     return !st().on || !!st().t;
   },
   setup() {
-    if (S.drafts.items === undefined) S.drafts.items = items().join(' ');
+    if (S.drafts.items === loaded) S.drafts.items = loaded = items().join(' ');
     return '<form data-form="btItems"><label class="fld" style="margin-top:var(--space-md)"><span>要推的東西 <span class="soft small">用空白隔開</span></span><input data-draft="items" maxlength="100" autocomplete="off"></label><div class="acts"><button class="btn">存</button></div></form>';
   },
   next() {
@@ -163,10 +189,23 @@ APPS.bottle = {
       page.querySelectorAll('.bt-items li').forEach((li) => li.classList.remove('on'));
     }
   },
-  // 轉完了，手機畫面補重畫一次
+  // 轉完了，手機畫面補重畫一次。沒電視時主持人手機也要出聲（電視的在 spin，跟著畫面停）
   onRoom() {
+    const t = st().t || 0;
+    if (heard !== null && t !== heard && rolling() && role() !== 'tv') {
+      rolled = t;
+      Sfx.play('roll');
+    }
+    heard = t;
     clearTimeout(rollTimer);
-    if (rolling()) rollTimer = setTimeout(refresh, ROLL_MS + 50 - (sNow() - st().t));
+    if (!rolling()) return;
+    rollTimer = setTimeout(
+      () => {
+        if (rolled === t) Sfx.play('boom'); // 轉到一半才進來的不補播
+        refresh();
+      },
+      ROLL_MS + 50 - (sNow() - t),
+    );
   },
 };
 
@@ -174,6 +213,7 @@ async function spin(page, its, idx, anim) {
   const reel = page.querySelector('.bt-reel');
   const span = reel.querySelector('span');
   const my = spun;
+  const tv = role() === 'tv';
   const at = ((idx % its.length) + its.length) % its.length;
   const show = (t) => {
     span.textContent = t;
@@ -182,7 +222,7 @@ async function spin(page, its, idx, anim) {
   reel.classList.remove('land');
   page.querySelectorAll('.bt-items li').forEach((li) => li.classList.remove('on'));
   if (anim && !calm.matches && its.length > 1) {
-    Sfx.play('roll');
+    if (tv) Sfx.play('roll');
     const t0 = performance.now();
     for (let i = at + 1; performance.now() - t0 < 2400; i++) {
       if (spun !== my || !reel.isConnected) return;
@@ -195,7 +235,7 @@ async function spin(page, its, idx, anim) {
   show(its[at] || '？');
   page.querySelectorAll('.bt-items li').forEach((li) => li.classList.toggle('on', Number(li.dataset.i) === at));
   reel.classList.add('land');
-  if (anim) Sfx.play('boom');
+  if (anim && tv) Sfx.play('boom');
 }
 
 // 換人推：上一個抽到的清掉
@@ -205,8 +245,11 @@ const turnTo = (p) => {
     toast('還在抽');
     return false;
   }
+  const more = typed() ? itemsWrite() : {};
+  if (!more) return false;
   const tid = teamOf(p.id);
-  return write({
+  return save({
+    ...more,
     'play/bottle/who': p.id,
     'play/bottle/t': null,
     'play/bottle/i': null,
@@ -223,26 +266,23 @@ APP_ACT.btSpin = () => {
     toast('還在抽');
     return false;
   }
-  return write({
+  const more = typed() ? itemsWrite() : {};
+  if (!more) return false;
+  const list = more['play/bottle/items'] ? split(more['play/bottle/items']) : items();
+  return save({
+    ...more,
     'play/bottle/on': true,
     'play/bottle/t': sNow(),
-    'play/bottle/i': Math.floor(Math.random() * items().length),
+    'play/bottle/i': Math.floor(Math.random() * list.length),
   });
 };
 
 APP_FORM.btItems = async () => {
-  const v = (S.drafts.items || '')
-    .split(/[\s,，、]+/)
-    .filter(Boolean)
-    .slice(0, 12);
-  if (v.length < 2) {
-    toast('至少兩樣');
-    return false;
-  }
+  const w = itemsWrite();
+  if (!w) return false;
   if (rolling()) {
     toast('還在抽');
     return false;
   }
-  // 抽到的只記第幾個，清單換了就對不上，所以清掉
-  await write({ 'play/bottle/items': v.join(' '), 'play/bottle/t': null, 'play/bottle/i': null }, '已存');
+  await save(w, '已存');
 };

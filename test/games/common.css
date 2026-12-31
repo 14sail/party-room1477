@@ -9,7 +9,7 @@
 .stp-tg{ margin-top:var(--space-md); text-align:center; font-family:var(--font-head); font-weight:900; font-size:var(--text-xl); }
 .stp-tg b{ font-family:var(--font-figure); color:var(--color-accent-2); }
 .stp-n{ margin:var(--space-sm) 0; text-align:center; font-family:var(--font-figure); font-size:clamp(4rem,26vw,7rem); line-height:1; font-variant-numeric:tabular-nums; min-height:1em; }
-.stp-btn{ width:100%; min-height:min(38vh,220px); margin-top:var(--space-md); font-size:2.75rem; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.stp-btn{ width:100%; min-height:clamp(88px,calc(100vh - var(--rest)),220px); min-height:clamp(88px,calc(100svh - var(--rest)),220px); --rest:464px; margin-top:var(--space-md); font-size:2.75rem; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .stp-res{ margin-top:var(--space-md); }
 .stp-res .item{ gap:var(--space-sm); }
 .stp-res .rk{ flex:none; width:1.75rem; text-align:center; font-weight:700; color:var(--color-muted); }
@@ -23,7 +23,18 @@
 /* 主持人下場玩：大按鈕讓出底部主持列的位置，兩個中間留空才不會按錯 */
 body.has-bar .stp-n{ margin:var(--space-xs) 0; font-size:4rem; }
 body.has-bar .stp-btn{ min-height:clamp(88px,calc(100vh - 470px),220px); min-height:clamp(88px,calc(100svh - 470px - env(safe-area-inset-bottom)),220px); }
-@media (max-height:480px){ body.has-bar .stp-n{ font-size:2.5rem; } body.has-bar .stp-btn{ min-height:80px; } }
+@media (max-height:480px){ body.has-bar .stp-n{ font-size:2.5rem; } body.has-bar .stp-btn{ min-height:80px; padding-block:0; } }
+/* 玩家的小手機和橫放：標題讓給大按鈕，不用捲就按得到。主持人的頁首有「邀請」，不藏 */
+@media (max-height:600px){
+  body:has(#app .stp-tg) .mast:not(:has(.invite:not([hidden]))),body:not(.has-bar):has(#app .stp-tg) .game-title{ display:none; }
+  body:not(.has-bar):has(#app .stp-tg) main{ padding-top:var(--space-xs); }
+  .stp-btn{ --rest:284px; }
+}
+@media (max-height:480px){
+  .stp-tg{ margin-top:var(--space-xs); }
+  .stp-n{ margin:var(--space-xs) 0; font-size:2.5rem; }
+  .stp-btn{ --rest:184px; margin-top:var(--space-xs); }
+}
 .fc-stp .stp-tg{ margin:0; font-size:min(6vw,7vh); }
 .fc-stp .stp-n{ margin:0; font-size:min(34vw,40vh); }
 .fc-stp .stp-sub{ font-size:min(4vw,5vh); font-weight:700; color:var(--color-ink-2); }

@@ -7,7 +7,7 @@ import { info } from './data.js';
 export const { db, auth } = connect('room');
 
 // 一律走這裡：離線不寫、房間關了不寫、失敗要讓人看到（SPEC 第 3 節）
-export async function save(job, okText) {
+export async function save(job, okText, denied = '沒有權限') {
   if (!S.online) {
     toast('沒有網路，還沒存');
     return false;
@@ -36,13 +36,13 @@ export async function save(job, okText) {
     return true;
   } catch (e) {
     console.error('save error', e);
-    toast(/permission/i.test(String(e && (e.code || e.message))) ? '沒有權限' : '沒存成功，再試一次');
+    toast(/permission/i.test(String(e && (e.code || e.message))) ? denied : '沒存成功，再試一次');
     return false;
   }
 }
 
 export const base = () => `rooms/${S.code}`;
-export const write = (paths, okText) => save(() => update(ref(db, base()), paths), okText);
+export const write = (paths, okText, denied) => save(() => update(ref(db, base()), paths), okText, denied);
 
 export const tx = (path, fn, okText) =>
   save(

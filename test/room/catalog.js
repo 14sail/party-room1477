@@ -70,11 +70,9 @@ export function itemOf(k) {
     : null;
 }
 
-export const lineup = () =>
-  Object.entries((S.room && S.room.lineup) || {})
-    .sort((a, b) => Number(a[0]) - Number(b[0]))
-    .map(([, v]) => v)
-    .filter(itemOf);
+// 資料庫裡的清單 → 遊戲 id 的陣列（Firebase 有時給物件、有時給有空格的陣列）
+export const lineupIds = (v) => Object.values(v || {}).filter(Boolean);
+export const lineup = () => lineupIds(S.room && S.room.lineup).filter(itemOf);
 
 export const curItem = () => {
   const c = cur();

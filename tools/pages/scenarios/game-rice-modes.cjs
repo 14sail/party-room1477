@@ -136,6 +136,8 @@ module.exports = async (w) => {
     g = await startGame(w, 'rice', {}, { solo: true, plays: true, noTv });
     await g.host.act('rcPick', { id: 'p1' });
     await g.host.act('rcPick', { id: 'p3' });
+    if (noTv) await g.host.tap('#sound');
+    await g.host.page.evaluate(() => (window.__heard.length = 0));
     await fillAll(g.host, [
       ['p1', 100, 130],
       ['p3', 200, 190],
@@ -143,6 +145,14 @@ module.exports = async (w) => {
     await next(g.host);
     await w.tick(4000);
     await g.host.sees('凱西（你）', '差 10 克', '收起結果');
+    const heard = await g.host.page.evaluate(() => window.__heard.join());
+    want(heard, noTv ? 'roll.mp3,cheer.mp3' : '', '主持人手機的聲音');
+    if (!noTv)
+      want(
+        await g.tv.page.evaluate(() => window.__heard.splice(0).slice(-2).join()),
+        'roll.mp3,cheer.mp3',
+        '電視的聲音',
+      );
     await more(g.host, 'score');
     want(await picked(g.host), 'p:p3', '主持列預選');
     await g.host.act('scoreMany', { d: 50 });
@@ -155,4 +165,31 @@ module.exports = async (w) => {
     await next(g.host);
     await g.host.sees('題目', '秤到');
   }
+
+  // 電視停在計分榜時公布：畫面比結果晚到，滾動聲還是要有
+  await again(w);
+  g = await startGame(w, 'rice');
+  await g.host.act('fcGo', { id: 'board' });
+  await w.tick(500);
+  await g.tv.page.evaluate(() => (window.__heard.length = 0));
+  await w.edit((d) =>
+    (Object.values(d.rooms)[0].play = { rice: { q: { t0: 100, t1: 200 }, m: { t0: 130, t1: 190 }, open: w.time } }),
+  );
+  await w.tick(400);
+  await w.edit((d) => (Object.values(d.rooms)[0].focus = { p: 'game', t: w.time, x: '' }));
+  await w.tick(4000);
+  want(await g.tv.page.evaluate(() => window.__heard.join()), 'roll.mp3,cheer.mp3', '畫面晚到時電視的聲音');
+
+  // 沒存成的數字（打錯、斷線）不能帶到下一次開的局
+  await again(w);
+  g = await startGame(w, 'rice', {}, { noTv: true });
+  await fill(g.host, 'q', 't0', '12a');
+  await g.host.setOnline(false);
+  await fill(g.host, 'm', 't0', 123);
+  await g.host.setOnline(true);
+  want(await g.host.page.inputValue('[data-app=rice][data-k=m][data-t=t0]'), '123', '斷線打的字還在');
+  await g.host.sure('endGame');
+  await g.host.act('startGame', { id: 'a:rice' });
+  for (const k of ['q', 'm'])
+    want(await g.host.page.inputValue(`[data-app=rice][data-k=${k}][data-t=t0]`), '', '新的一局是空的');
 };

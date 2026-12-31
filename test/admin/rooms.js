@@ -98,7 +98,7 @@ export function roomView(code) {
     )}</div>`;
   else
     h +=
-      '<p class="soft">讀不到入場碼。</p><div class="acts"><button class="btn" data-act="rekey">補一組入場碼</button></div>';
+      '<p class="soft">讀不到入場碼。</p><div class="acts"><button class="btn" data-act="newKey">補一組入場碼</button></div>';
   h += '</section>';
 
   h += `<section><div class="head"><h2>主持人</h2>${

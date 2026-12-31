@@ -19,8 +19,9 @@ module.exports = async (w) => {
   await w.snap('新增遊戲');
   await host.tap('新增並加入');
   await host.sees('大風吹');
-  await host.act('moveGame', { id: 2, d: -1 });
-  await host.act('dropGame', { id: 1 });
+  await host.tap('.lineup li:has-text("大風吹") [data-act=moveGame]');
+  if (!Object.values(room().lineup)[1].startsWith('l:g')) throw new Error('往前沒有動到大風吹');
+  await host.tap('.lineup li:has-text("大風吹") [data-act=dropGame]');
   await w.snap('排好的遊戲');
   await host.act('startGame', { id: 'l:ox' });
   await host.act('fcGo', { id: 'intro' });

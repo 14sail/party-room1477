@@ -19,7 +19,7 @@
 .fc-dg .dg-mid.num{ font-family:var(--font-figure); font-size:min(34vw,40vh); line-height:1; }
 .fc-dg .dg-mid:empty,.fc-dg .stp-sub:empty{ display:none; }
 .fc-dg .stp-sub{ font-size:min(5vw,6vh); font-weight:900; color:var(--color-ink-2); }
-.fc-dg .dg-box{ width:min(92vw,1200px); font-size:min(4vw,5vh); }
+.fc-dg .dg-box{ width:92vw; font-size:min(4vw,5vh); }
 .fc-dg .dg-dots{ width:min(70vw,90vh); gap:1vh; margin:0 auto; }
 .fc-dg .dg-res .item{ padding:.4em .6em; }
 .fc-dg .dg-res .who{ text-align:left; }
@@ -31,5 +31,7 @@
 .fc-dg .dg-all{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.4vh 2vw; text-align:left; font-size:1.26em; }
 .fc-dg .dg-res .tag{ font-size:.85em; padding:.15em .7em; }
 /* 答案很長時收成一行，題號和最後一列才不會被擠出電視 */
-.fc-dg .dg-res .who{ min-width:0; }
+.fc-dg .dg-res .who{ min-width:0; container-type:inline-size; }
+/* 隊名加人名很長時縮字，還是放不下才收成 … */
+.fc-dg .dg-res .who b{ overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:max(.6em,min(1em,calc(100cqw / var(--fit)))); }
 .fc-dg .dg-res .who .soft{ display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

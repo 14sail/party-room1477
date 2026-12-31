@@ -124,7 +124,6 @@ module.exports = async (w) => {
   await w.edit((d) => Object.assign(d.rooms[ROOM], { joined: { ...d.rooms[ROOM].joined, dave: 'abcdefghij' } }));
   const dave = await openPlayer(w, 'dave');
   await dave.act('iam', { id: 'p4' });
-  await dave.act('setAv', { id: 'Princess' });
   await dave.tap('[data-tab=game]');
   await k.hidden(dave, 0);
   await k.fire(g.host, k.cells(1, false)[0]);

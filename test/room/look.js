@@ -1,8 +1,8 @@
 // 隊伍顏色與形狀、像素形象、遊戲小圖。
 import { APPS } from './catalog.js';
-import { ASSETS, esc } from '../shared/util.js';
+import { ASSETS, esc, fit } from '../shared/util.js';
 import { CHARS, charImg } from '../shared/chars.js';
-import { nameOf, player, team } from './data.js';
+import { nameOf, player, rankedTeams, team } from './data.js';
 
 const SHAPES = [
   '<circle cx="12" cy="12" r="9"/>',
@@ -13,6 +13,12 @@ const SHAPES = [
 
 export const shape = (o) => `<svg class="shape" viewBox="0 0 24 24" aria-hidden="true">${SHAPES[o % 4]}</svg>`;
 export const TEAM_NAMES = ['紅隊', '藍隊', '綠隊', '黃隊'];
+// 縮字用：最長的隊名幾個字寬、最長的分數幾位。各隊用同一個字級
+export const longest = (l) => Math.max(1, ...l.map((x) => +fit(x)));
+export const teamsFit = () => {
+  const l = rankedTeams();
+  return `--fit:${longest(l.map((t) => t.n))};--len:${Math.max(...l.map((t) => String(t.s).length))}`;
+};
 export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
